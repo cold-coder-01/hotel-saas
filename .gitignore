@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Secrets and local env
+.env
+.env.local
+*.local.conf
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# web/ has its own .gitignore for node_modules and .next

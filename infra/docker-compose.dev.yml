@@ -1,0 +1,48 @@
+# Local development stack: PostgreSQL 16, Odoo 19 Community (with our addons), Redis 7.
+# Next.js runs on the host with `npm run dev` (see README).
+name: hotel-saas
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-odoo}
+      POSTGRES_DB: postgres
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432" # 5433 on the host so it doesn't clash with a local Postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U odoo"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  odoo:
+    build:
+      context: ../odoo
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      HOST: db
+      USER: odoo
+      PASSWORD: ${POSTGRES_PASSWORD:-odoo}
+    volumes:
+      - ../odoo/addons:/mnt/extra-addons # live code: restart odoo to pick up Python changes
+      - ../odoo/config/odoo.conf:/etc/odoo/odoo.conf:ro
+      - ../scripts:/mnt/scripts:ro
+      - odoo-data:/var/lib/odoo
+    ports:
+      - "8069:8069"
+    command: ["odoo", "--dev=reload,xml"]
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+volumes:
+  pg-data:
+  odoo-data:
