@@ -64,7 +64,6 @@ export async function getSession(tenant: string): Promise<Session | null> {
   if (!raw) return null;
   const session = unseal(raw);
   if (!session || session.tenant !== tenant) return null;
-  if (new Date(session.expiresAt).getTime() <= Date.now()) return null;
   return session;
 }
 
