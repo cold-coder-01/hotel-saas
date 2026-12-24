@@ -1,7 +1,7 @@
 {
     "name": "Hotel SaaS - Base",
     "summary": "Properties, floors, room types, rooms, amenities and rate plans",
-    "version": "19.0.0.1.1",
+    "version": "19.0.0.1.3",
     "category": "Services/Hotel",
     "license": "LGPL-3",
     "author": "Synergy Tech Solution",

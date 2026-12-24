@@ -34,7 +34,8 @@ web/                       Next.js 16 app (App Router, TypeScript, Tailwind 4)
   src/app/(app)/           signed-in screens inside the app shell (sidebar; nav items in src/lib/roles.ts)
   src/lib/hotel-api.ts     typed hotel_api client (server-only), Zod schemas in src/lib/schemas.ts
 infra/docker-compose.dev.yml  Postgres 16, Odoo 19, Redis 7
-scripts/                   create_template.sh, provision_tenant.py, seed_demo_hotel.py (dev data)
+scripts/                   create_template.sh (+ configure_template.py: ET company, chart, fiscal year, build check),
+                           provision_tenant.py, seed_demo_hotel.py (dev data)
 docs/decisions.md          decision log: add a row for each architectural decision
 ```
 
@@ -48,13 +49,16 @@ Run from the repo root unless noted.
 - Upgrade a module in one tenant: `docker compose -f infra/docker-compose.dev.yml exec odoo odoo -c /etc/odoo/odoo.conf -d grandhotel -u hotel_api --stop-after-init --no-http`
 - New tenant: `docker compose -f infra/docker-compose.dev.yml exec odoo python3 /mnt/scripts/provision_tenant.py <name> --company "<Name>" --admin-login <email> --admin-password '<pw>'`
 - Seed dev data (idempotent): `docker compose -f infra/docker-compose.dev.yml exec odoo python3 /mnt/scripts/seed_demo_hotel.py grandhotel`
-- Module tests on a throwaway database (`--test-enable` starts HTTP, so use a free port, not `--no-http`):
-  `docker compose -f infra/docker-compose.dev.yml exec odoo odoo -c /etc/odoo/odoo.conf -d hbtest -i hotel_api --test-enable --test-tags /hotel_base,/hotel_api --stop-after-init --http-port=8079`,
+- Module tests on a throwaway database built like the template (account + l10n_et, ET, ETB):
+  `docker compose -f infra/docker-compose.dev.yml exec -e TEMPLATE_DB=hbtest odoo bash /mnt/scripts/create_template.sh --rebuild`, then
+  `docker compose -f infra/docker-compose.dev.yml exec odoo odoo -c /etc/odoo/odoo.conf -d hbtest -u hotel_base,hotel_api --test-enable --test-tags /hotel_base,/hotel_api --stop-after-init --http-port=8079`
+  (`--test-enable` starts HTTP, so use a free port, not `--no-http`),
   then `docker compose -f infra/docker-compose.dev.yml exec db dropdb -U odoo --force hbtest`
 - `docker` is rootless Podman; `DOCKER_HOST=unix:///run/user/$(id -u)/podman/podman.sock` is set only in
   interactive shells (`~/.bashrc`). Non-interactive shells must export it, or they hit the system Docker daemon.
 - Next.js (in `web/`): `npm run dev`, then `npx tsc --noEmit`, `npm run lint`, `npm run build` before declaring done.
-- Dev tenant: http://grandhotel.localhost:3000, admin `admin@grandhotel.et` / `Grand2026!`
+- Dev tenant: http://grandhotel.localhost:3000, admin `admin@grandhotel.et` / `Grand2026!`;
+  seeded staff `frontdesk@grandhotel.et` / `Front2026!` (Front Desk), `housekeeping@grandhotel.et` / `House2026!` (Housekeeping)
 
 ## Conventions
 
@@ -65,6 +69,9 @@ Run from the repo root unless noted.
   `save_session=False`, returning `request.make_json_response`. Business logic lives in models, not controllers.
 - Availability must be protected at the database level (PostgreSQL exclusion constraint), not only in Python.
 - Write Odoo tests (`tests/` in each module) for availability, pricing and folio posting.
+- Fields that read a model some hotel roles can't access (e.g. rate plans for Housekeeping) get `groups=`, and each
+  computed count has its own compute method; a shared compute reads every relation whenever one count is read.
+  API tests call endpoints as each role (Housekeeping, Front Desk), not only as Manager.
 - Odoo 19 specifics: `--with-demo` replaces demo-by-default; `res.users.authenticate(credential, env)`;
   database management functions require `list_db`, so admin scripts set `config["list_db"] = True` for their own process.
 
@@ -89,6 +96,8 @@ Run from the repo root unless noted.
     20 rooms, BAR + CORP rate plans. Staff may only write room state fields; trusted code uses `sudo()`.
   - Rooms API (`/properties`, `/rooms`, `/room-types`, `PATCH /rooms/<id>`) + Next.js app shell and `/rooms` live room
     map: done (61 Odoo tests; tsc, lint, build clean; smoke-tested against grandhotel).
-  - Next: `account` + `l10n_et` in the template (rebuild template, re-provision grandhotel; no migration)
+  - `account` + `l10n_et` in the template: done. Country ET, ETB, chart `et`, VAT 15% default sale tax (tax-excluded)
+    on room-night products, fiscal year ends 7 July; grandhotel re-provisioned and seeded (66 Odoo tests; staff roles smoke-tested on /rooms).
+  - Next: OCA accounting reports (`account_financial_report`, `account_tax_balance`, `mis_builder`; decision 22)
     → `hotel_reservation` → `hotel_folio` (incl. 10% service charge) → `hotel_audit` → owner dashboard with real KPIs.
   - Open questions: see the bottom of `docs/decisions.md`.

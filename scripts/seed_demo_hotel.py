@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Seed a tenant with a demo hotel: 1 property, 3 floors, 3 room types, 20 rooms, 2 rate plans.
+"""Seed a tenant with a demo hotel: 1 property, 3 floors, 3 room types, 20 rooms, 2 rate plans,
+and one Front Desk and one Housekeeping user.
 
 Development only. Idempotent: records are found by their codes and numbers, so running
 it twice changes nothing. Never run it on hotel_template (tenants would inherit the data).
@@ -41,6 +42,12 @@ RATE_PLANS = [
      {"STD": (3500, 3850), "DLX": (5500, 6050), "STE": (9500, 10450)}),
     ("CORP", "Corporate", True, date(2027, 1, 1), date(2027, 12, 31),
      {"STD": (2975, 0), "DLX": (4675, 0), "STE": (8075, 0)}),
+]
+# One user per staff role, to test each role's view. Login is the email; dev passwords only.
+# The password is set when the user is created; rerunning keeps the user and only re-adds the group.
+STAFF_USERS = [
+    ("frontdesk@grandhotel.et", "Front Desk", "Front2026!", "hotel_base.group_hotel_front_desk"),
+    ("housekeeping@grandhotel.et", "Housekeeping", "House2026!", "hotel_base.group_hotel_housekeeping"),
 ]
 
 
@@ -108,7 +115,24 @@ def seed(env):
             },
         )
 
+    seed_staff_users(env, company)
     return prop
+
+
+def seed_staff_users(env, company):
+    users = env["res.users"].with_context(active_test=False, no_reset_password=True)
+    for login, name, password, group_xmlid in STAFF_USERS:
+        group = env.ref(group_xmlid)
+        user = users.search([("login", "=", login)], limit=1)
+        if not user:
+            # The hotel groups imply base.group_user, so this is an internal user with only that role.
+            user = users.create({
+                "name": name, "login": login, "email": login, "password": password,
+                "tz": "Africa/Addis_Ababa", "company_id": company.id, "company_ids": [Command.set([company.id])],
+                "group_ids": [Command.set([group.id])],
+            })
+        elif group not in user.group_ids:
+            user.write({"group_ids": [Command.link(group.id)]})
 
 
 def main():
@@ -128,7 +152,8 @@ def main():
         prop = seed(env)
         print(
             f"Seeded '{args.tenant}': {prop.name} with {prop.floor_count} floors, "
-            f"{prop.room_type_count} room types, {prop.room_count} rooms, {prop.rate_plan_count} rate plans"
+            f"{prop.room_type_count} room types, {prop.room_count} rooms, {prop.rate_plan_count} rate plans; "
+            f"staff users: {', '.join(login for login, *_ in STAFF_USERS)}"
         )
 
 

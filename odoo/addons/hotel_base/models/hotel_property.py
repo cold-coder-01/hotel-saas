@@ -53,23 +53,39 @@ class HotelProperty(models.Model):
     floor_ids = fields.One2many("hotel.floor", "property_id")
     room_type_ids = fields.One2many("hotel.room.type", "property_id")
     room_ids = fields.One2many("hotel.room", "property_id")
-    rate_plan_ids = fields.One2many("hotel.rate.plan", "property_id")
-    floor_count = fields.Integer(compute="_compute_counts")
-    room_type_count = fields.Integer(compute="_compute_counts")
-    room_count = fields.Integer(compute="_compute_counts")
-    rate_plan_count = fields.Integer(compute="_compute_counts")
+    # Rate plans are Front Desk and above (Housekeeping has no access to hotel.rate.plan). With groups=,
+    # Odoo leaves these fields out for Housekeeping instead of raising AccessError on read.
+    rate_plan_ids = fields.One2many("hotel.rate.plan", "property_id", groups="hotel_base.group_hotel_front_desk")
+    # One compute per count: a shared compute would read every relation, including rate_plan_ids,
+    # whenever any one count is read.
+    floor_count = fields.Integer(compute="_compute_floor_count")
+    room_type_count = fields.Integer(compute="_compute_room_type_count")
+    room_count = fields.Integer(compute="_compute_room_count")
+    rate_plan_count = fields.Integer(compute="_compute_rate_plan_count", groups="hotel_base.group_hotel_front_desk")
 
     _code_company_uniq = models.Constraint(
         "UNIQUE(company_id, code)",
         "The property code must be unique per company.",
     )
 
-    @api.depends("floor_ids", "room_type_ids", "room_ids", "rate_plan_ids")
-    def _compute_counts(self):
+    @api.depends("floor_ids")
+    def _compute_floor_count(self):
         for prop in self:
             prop.floor_count = len(prop.floor_ids)
+
+    @api.depends("room_type_ids")
+    def _compute_room_type_count(self):
+        for prop in self:
             prop.room_type_count = len(prop.room_type_ids)
+
+    @api.depends("room_ids")
+    def _compute_room_count(self):
+        for prop in self:
             prop.room_count = len(prop.room_ids)
+
+    @api.depends("rate_plan_ids")
+    def _compute_rate_plan_count(self):
+        for prop in self:
             prop.rate_plan_count = len(prop.rate_plan_ids)
 
     @api.constrains("check_in_time", "check_out_time")

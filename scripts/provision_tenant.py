@@ -67,15 +67,21 @@ def main():
     # Copies the database and filestore and gives the copy its own uuid and secret.
     db_service.exp_duplicate_database(args.template, tenant)
 
-    with Registry(tenant).cursor() as cr:
-        env = api.Environment(cr, api.SUPERUSER_ID, {})
-        configure_tenant(
-            env,
-            company=args.company,
-            admin_login=args.admin_login,
-            admin_password=args.admin_password,
-            admin_name=args.admin_name,
-        )
+    try:
+        with Registry(tenant).cursor() as cr:
+            env = api.Environment(cr, api.SUPERUSER_ID, {})
+            configure_tenant(
+                env,
+                company=args.company,
+                admin_login=args.admin_login,
+                admin_password=args.admin_password,
+                admin_name=args.admin_name,
+            )
+    except RuntimeError as error:
+        # Don't leave a half-configured tenant behind.
+        Registry.delete(tenant)
+        db_service.exp_drop(tenant)
+        fail(f"{error} (database '{tenant}' was removed)")
 
     print(f"Tenant '{tenant}' is ready. Admin login: {args.admin_login}")
 
@@ -85,9 +91,14 @@ def configure_tenant(env, company, admin_login, admin_password, admin_name="Admi
 
     Kept separate from main() so hotel_base's tests can run the real provisioning logic.
     """
-    etb = env.ref("base.ETB")
-    etb.active = True
-    env.company.write({"name": company, "currency_id": etb.id})
+    # Country, currency, chart of accounts and fiscal year come from the template
+    # (scripts/configure_template.py); the currency can't safely be changed here any more.
+    if env.company.currency_id != env.ref("base.ETB"):
+        raise RuntimeError(
+            f"template company currency is {env.company.currency_id.name}, expected ETB; "
+            "rebuild the template with scripts/create_template.sh --rebuild"
+        )
+    env.company.write({"name": company})
     admin = env.ref("base.user_admin")
     admin.write({
         "name": admin_name,

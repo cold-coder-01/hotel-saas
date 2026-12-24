@@ -115,6 +115,16 @@ class TestRoomsApi(HttpCase):
         self.assertEqual(prop["room_count"], 4)
         self.assertEqual(prop["tz"], "Africa/Addis_Ababa")
 
+    def test_staff_roles_load_properties_and_rooms(self):
+        # The /rooms screen calls both; Housekeeping has no rate-plan access and must still get 200.
+        for user in ("api_housekeeping", "api_front_desk"):
+            with self.subTest(user=user):
+                prop = next(p for p in self._ok("/properties", user=user)["properties"] if p["code"] == "AH")
+                self.assertEqual(prop["room_count"], 4)
+                body = self._ok("/rooms", user=user, params={"property_id": self.property.id})
+                self.assertEqual(len(body["rooms"]), 4)
+                self.assertEqual(body["counts"]["total"], 4)
+
     # --- rooms ------------------------------------------------------------------
 
     def test_rooms_ordered_by_floor_with_names(self):

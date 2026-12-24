@@ -53,6 +53,21 @@ class TestSecurity(HotelBaseCase):
         with self.assertRaises(AccessError):
             self.env(user=self.housekeeper)["hotel.rate.plan"].search([])
 
+    def test_housekeeping_reads_property_counts_without_rate_plans(self):
+        self.env.invalidate_all()
+        prop = self.property.with_user(self.housekeeper)
+        # Each count has its own compute, so none of these touches rate_plan_ids.
+        self.assertEqual((prop.floor_count, prop.room_type_count, prop.room_count), (2, 2, 3))
+        # Rate-plan fields are Front Desk and above: left out of reads for Housekeeping.
+        self.assertNotIn("rate_plan_count", prop.fields_get())
+        self.assertNotIn("rate_plan_ids", prop.read()[0])
+        with self.assertRaises(AccessError):
+            prop.rate_plan_count
+
+    def test_front_desk_reads_rate_plan_count(self):
+        self.env.invalidate_all()
+        self.assertEqual(self.property.with_user(self.front_desk).rate_plan_count, 1)
+
     def test_sudo_bypasses_room_field_whitelist(self):
         # Later modules write room fields from trusted code, e.g. check-out marks the room dirty.
         room = self.room_101.with_user(self.housekeeper).sudo()

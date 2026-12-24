@@ -89,6 +89,8 @@ class HotelRoomType(models.Model):
         """Create the service product that invoices this room type's nights.
 
         sudo: a Hotel Manager configures room types but has no product-manager rights.
+        Only the room type's company is active, so defaults that depend on the active companies
+        (with account installed: the default sale tax, VAT 15%) come from that company alone.
         """
         self.ensure_one()
         vals = {
@@ -100,4 +102,5 @@ class HotelRoomType(models.Model):
         day = self.env.ref("uom.product_uom_day", raise_if_not_found=False)
         if day:
             vals["uom_id"] = day.id
-        return self.env["product.product"].sudo().create(vals)
+        products = self.env["product.product"].sudo().with_context(allowed_company_ids=self.company_id.ids)
+        return products.create(vals).with_env(self.env)

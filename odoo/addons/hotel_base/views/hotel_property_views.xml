@@ -30,7 +30,8 @@
                         <button name="action_view_rooms" type="object" class="oe_stat_button" icon="fa-key">
                             <field name="room_count" widget="statinfo" string="Rooms"/>
                         </button>
-                        <button name="action_view_rate_plans" type="object" class="oe_stat_button" icon="fa-money">
+                        <button name="action_view_rate_plans" type="object" class="oe_stat_button" icon="fa-money"
+                                groups="hotel_base.group_hotel_front_desk">
                             <field name="rate_plan_count" widget="statinfo" string="Rate Plans"/>
                         </button>
                     </div>

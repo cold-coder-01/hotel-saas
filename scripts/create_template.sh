@@ -6,8 +6,9 @@ set -euo pipefail
 
 CONFIG=${ODOO_CONFIG:-/etc/odoo/odoo.conf}
 TEMPLATE=${TEMPLATE_DB:-hotel_template}
-# Modules every hotel gets. Phase 1 still adds account, l10n_et, hotel_reservation, hotel_folio, hotel_audit.
-MODULES=${TEMPLATE_MODULES:-hotel_api,hotel_base}
+# Modules every hotel gets. Phase 1 still adds hotel_reservation, hotel_folio, hotel_audit.
+MODULES=${TEMPLATE_MODULES:-account,l10n_et,hotel_base,hotel_api}
+SCRIPTS_DIR=$(cd "$(dirname "$0")" && pwd)
 
 if [[ "${1:-}" == "--rebuild" ]]; then
   echo "Dropping ${TEMPLATE}..."
@@ -22,6 +23,14 @@ if db.exp_db_exist(sys.argv[2]):
 PY
 fi
 
-echo "Creating ${TEMPLATE} with modules: ${MODULES}"
+# Pass 1: base only, then country Ethiopia + ETB, so that installing account picks the
+# Ethiopian chart of accounts and builds it in ETB.
+echo "Creating ${TEMPLATE} (base)"
+odoo -c "$CONFIG" -d "$TEMPLATE" -i base --without-demo=True --stop-after-init --no-http
+python3 "$SCRIPTS_DIR/configure_template.py" prepare "$TEMPLATE" --config "$CONFIG"
+
+# Pass 2: the hotel modules, then the fiscal year and the build check (fails the build on any problem).
+echo "Installing modules: ${MODULES}"
 odoo -c "$CONFIG" -d "$TEMPLATE" -i "$MODULES" --without-demo=True --stop-after-init --no-http
+python3 "$SCRIPTS_DIR/configure_template.py" finalize "$TEMPLATE" --config "$CONFIG"
 echo "Done. Clone tenants with scripts/provision_tenant.py"
