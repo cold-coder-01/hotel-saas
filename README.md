@@ -40,7 +40,7 @@ Requirements: Docker (or Podman with `podman compose`), Node.js 22.
    ```
 
 5. Open <http://grandhotel.localhost:3000> and sign in with the admin login above.
-   Accountants use the Odoo back office at <http://grandhotel.localhost:8069>.
+   Accountants use the Odoo back office at <http://grandhotel.localhost:8070>.
 
 `*.localhost` subdomains resolve to your machine in Chrome, Edge and Firefox without editing the hosts file.
 

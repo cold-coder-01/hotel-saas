@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Shared amenities (no company): every tenant gets them from the template. -->
+    <record id="amenity_wifi" model="hotel.amenity">
+        <field name="name">Wi-Fi</field>
+        <field name="icon">wifi</field>
+        <field name="sequence">1</field>
+    </record>
+    <record id="amenity_ac" model="hotel.amenity">
+        <field name="name">Air conditioning</field>
+        <field name="icon">snowflake</field>
+        <field name="sequence">2</field>
+    </record>
+    <record id="amenity_tv" model="hotel.amenity">
+        <field name="name">TV</field>
+        <field name="icon">tv</field>
+        <field name="sequence">3</field>
+    </record>
+    <record id="amenity_minibar" model="hotel.amenity">
+        <field name="name">Minibar</field>
+        <field name="icon">wine</field>
+        <field name="sequence">4</field>
+    </record>
+    <record id="amenity_safe" model="hotel.amenity">
+        <field name="name">In-room safe</field>
+        <field name="icon">lock</field>
+        <field name="sequence">5</field>
+    </record>
+    <record id="amenity_kettle" model="hotel.amenity">
+        <field name="name">Tea and coffee kettle</field>
+        <field name="icon">coffee</field>
+        <field name="sequence">6</field>
+    </record>
+    <record id="amenity_desk" model="hotel.amenity">
+        <field name="name">Work desk</field>
+        <field name="icon">desk</field>
+        <field name="sequence">7</field>
+    </record>
+    <record id="amenity_bathtub" model="hotel.amenity">
+        <field name="name">Bathtub</field>
+        <field name="icon">bath</field>
+        <field name="sequence">8</field>
+    </record>
+    <record id="amenity_balcony" model="hotel.amenity">
+        <field name="name">Balcony</field>
+        <field name="icon">sun</field>
+        <field name="sequence">9</field>
+    </record>
+</odoo>

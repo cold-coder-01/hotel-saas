@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="module_category_hotel" model="ir.module.category">
+        <field name="name">Hotel</field>
+        <field name="sequence">15</field>
+    </record>
+
+    <record id="res_groups_privilege_hotel" model="res.groups.privilege">
+        <field name="name">Hotel</field>
+        <field name="category_id" ref="module_category_hotel"/>
+        <field name="sequence">10</field>
+    </record>
+
+    <!-- Owner ⊃ Manager ⊃ (Front Desk + Housekeeping) -->
+    <record id="group_hotel_housekeeping" model="res.groups">
+        <field name="name">Housekeeping</field>
+        <field name="sequence">10</field>
+        <field name="privilege_id" ref="res_groups_privilege_hotel"/>
+        <field name="implied_ids" eval="[Command.link(ref('base.group_user'))]"/>
+    </record>
+
+    <record id="group_hotel_front_desk" model="res.groups">
+        <field name="name">Front Desk</field>
+        <field name="sequence">20</field>
+        <field name="privilege_id" ref="res_groups_privilege_hotel"/>
+        <field name="implied_ids" eval="[Command.link(ref('base.group_user'))]"/>
+    </record>
+
+    <record id="group_hotel_manager" model="res.groups">
+        <field name="name">Hotel Manager</field>
+        <field name="sequence">30</field>
+        <field name="privilege_id" ref="res_groups_privilege_hotel"/>
+        <field name="implied_ids" eval="[Command.link(ref('group_hotel_front_desk')), Command.link(ref('group_hotel_housekeeping'))]"/>
+    </record>
+
+    <record id="group_hotel_owner" model="res.groups">
+        <field name="name">Hotel Owner</field>
+        <field name="sequence">40</field>
+        <field name="privilege_id" ref="res_groups_privilege_hotel"/>
+        <field name="implied_ids" eval="[Command.link(ref('group_hotel_manager'))]"/>
+        <!-- The tenant's admin (renamed by provision_tenant.py) owns the hotel. -->
+        <field name="user_ids" eval="[Command.link(ref('base.user_root')), Command.link(ref('base.user_admin'))]"/>
+    </record>
+
+    <!-- Multi-company record rules (global: apply to every user) -->
+    <data noupdate="1">
+        <record id="hotel_property_company_rule" model="ir.rule">
+            <field name="name">Hotel property: multi-company</field>
+            <field name="model_id" ref="model_hotel_property"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        </record>
+        <record id="hotel_floor_company_rule" model="ir.rule">
+            <field name="name">Hotel floor: multi-company</field>
+            <field name="model_id" ref="model_hotel_floor"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        </record>
+        <record id="hotel_amenity_company_rule" model="ir.rule">
+            <field name="name">Hotel amenity: multi-company</field>
+            <field name="model_id" ref="model_hotel_amenity"/>
+            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+        </record>
+        <record id="hotel_room_type_company_rule" model="ir.rule">
+            <field name="name">Hotel room type: multi-company</field>
+            <field name="model_id" ref="model_hotel_room_type"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        </record>
+        <record id="hotel_room_company_rule" model="ir.rule">
+            <field name="name">Hotel room: multi-company</field>
+            <field name="model_id" ref="model_hotel_room"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        </record>
+        <record id="hotel_rate_plan_company_rule" model="ir.rule">
+            <field name="name">Hotel rate plan: multi-company</field>
+            <field name="model_id" ref="model_hotel_rate_plan"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        </record>
+        <record id="hotel_rate_plan_line_company_rule" model="ir.rule">
+            <field name="name">Hotel rate plan line: multi-company</field>
+            <field name="model_id" ref="model_hotel_rate_plan_line"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        </record>
+    </data>
+</odoo>

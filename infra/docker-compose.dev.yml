@@ -35,7 +35,7 @@ services:
       - ../scripts:/mnt/scripts:ro
       - odoo-data:/var/lib/odoo
     ports:
-      - "8069:8069"
+      - "8070:8069"
     command: ["odoo", "--dev=reload,xml"]
 
   redis:

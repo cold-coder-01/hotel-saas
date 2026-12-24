@@ -1,0 +1,27 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_hotel_property_housekeeping,hotel.property housekeeping,model_hotel_property,group_hotel_housekeeping,1,0,0,0
+access_hotel_floor_housekeeping,hotel.floor housekeeping,model_hotel_floor,group_hotel_housekeeping,1,0,0,0
+access_hotel_amenity_housekeeping,hotel.amenity housekeeping,model_hotel_amenity,group_hotel_housekeeping,1,0,0,0
+access_hotel_room_type_housekeeping,hotel.room.type housekeeping,model_hotel_room_type,group_hotel_housekeeping,1,0,0,0
+access_hotel_room_housekeeping,hotel.room housekeeping,model_hotel_room,group_hotel_housekeeping,1,1,0,0
+access_hotel_property_front_desk,hotel.property front desk,model_hotel_property,group_hotel_front_desk,1,0,0,0
+access_hotel_floor_front_desk,hotel.floor front desk,model_hotel_floor,group_hotel_front_desk,1,0,0,0
+access_hotel_amenity_front_desk,hotel.amenity front desk,model_hotel_amenity,group_hotel_front_desk,1,0,0,0
+access_hotel_room_type_front_desk,hotel.room.type front desk,model_hotel_room_type,group_hotel_front_desk,1,0,0,0
+access_hotel_room_front_desk,hotel.room front desk,model_hotel_room,group_hotel_front_desk,1,1,0,0
+access_hotel_rate_plan_front_desk,hotel.rate.plan front desk,model_hotel_rate_plan,group_hotel_front_desk,1,0,0,0
+access_hotel_rate_plan_line_front_desk,hotel.rate.plan.line front desk,model_hotel_rate_plan_line,group_hotel_front_desk,1,0,0,0
+access_hotel_property_manager,hotel.property manager,model_hotel_property,group_hotel_manager,1,1,1,0
+access_hotel_floor_manager,hotel.floor manager,model_hotel_floor,group_hotel_manager,1,1,1,0
+access_hotel_amenity_manager,hotel.amenity manager,model_hotel_amenity,group_hotel_manager,1,1,1,0
+access_hotel_room_type_manager,hotel.room.type manager,model_hotel_room_type,group_hotel_manager,1,1,1,0
+access_hotel_room_manager,hotel.room manager,model_hotel_room,group_hotel_manager,1,1,1,0
+access_hotel_rate_plan_manager,hotel.rate.plan manager,model_hotel_rate_plan,group_hotel_manager,1,1,1,0
+access_hotel_rate_plan_line_manager,hotel.rate.plan.line manager,model_hotel_rate_plan_line,group_hotel_manager,1,1,1,0
+access_hotel_property_owner,hotel.property owner,model_hotel_property,group_hotel_owner,1,1,1,1
+access_hotel_floor_owner,hotel.floor owner,model_hotel_floor,group_hotel_owner,1,1,1,1
+access_hotel_amenity_owner,hotel.amenity owner,model_hotel_amenity,group_hotel_owner,1,1,1,1
+access_hotel_room_type_owner,hotel.room.type owner,model_hotel_room_type,group_hotel_owner,1,1,1,1
+access_hotel_room_owner,hotel.room owner,model_hotel_room,group_hotel_owner,1,1,1,1
+access_hotel_rate_plan_owner,hotel.rate.plan owner,model_hotel_rate_plan,group_hotel_owner,1,1,1,1
+access_hotel_rate_plan_line_owner,hotel.rate.plan.line owner,model_hotel_rate_plan_line,group_hotel_owner,1,1,1,1

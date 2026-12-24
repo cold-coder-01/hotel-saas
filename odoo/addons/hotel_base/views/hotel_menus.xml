@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_hotel_root" name="Hotel" sequence="20"
+              groups="group_hotel_front_desk,group_hotel_housekeeping"/>
+
+    <menuitem id="menu_hotel_rooms" name="Rooms" parent="menu_hotel_root"
+              action="hotel_room_action" sequence="10"/>
+
+    <menuitem id="menu_hotel_config" name="Configuration" parent="menu_hotel_root"
+              sequence="100" groups="group_hotel_manager"/>
+    <menuitem id="menu_hotel_property" name="Properties" parent="menu_hotel_config"
+              action="hotel_property_action" sequence="10"/>
+    <menuitem id="menu_hotel_floor" name="Floors" parent="menu_hotel_config"
+              action="hotel_floor_action" sequence="20"/>
+    <menuitem id="menu_hotel_room_type" name="Room Types" parent="menu_hotel_config"
+              action="hotel_room_type_action" sequence="30"/>
+    <menuitem id="menu_hotel_amenity" name="Amenities" parent="menu_hotel_config"
+              action="hotel_amenity_action" sequence="40"/>
+    <menuitem id="menu_hotel_rate_plan" name="Rate Plans" parent="menu_hotel_config"
+              action="hotel_rate_plan_action" sequence="50"/>
+</odoo>

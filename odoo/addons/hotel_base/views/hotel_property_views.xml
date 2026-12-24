@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hotel_property_view_list" model="ir.ui.view">
+        <field name="name">hotel.property.list</field>
+        <field name="model">hotel.property</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="room_count" string="Rooms"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_property_view_form" model="ir.ui.view">
+        <field name="name">hotel.property.form</field>
+        <field name="model">hotel.property</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_floors" type="object" class="oe_stat_button" icon="fa-building-o">
+                            <field name="floor_count" widget="statinfo" string="Floors"/>
+                        </button>
+                        <button name="action_view_room_types" type="object" class="oe_stat_button" icon="fa-bed">
+                            <field name="room_type_count" widget="statinfo" string="Room Types"/>
+                        </button>
+                        <button name="action_view_rooms" type="object" class="oe_stat_button" icon="fa-key">
+                            <field name="room_count" widget="statinfo" string="Rooms"/>
+                        </button>
+                        <button name="action_view_rate_plans" type="object" class="oe_stat_button" icon="fa-money">
+                            <field name="rate_plan_count" widget="statinfo" string="Rate Plans"/>
+                        </button>
+                    </div>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="e.g. Grand Hotel Addis"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="partner_id"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="tz"/>
+                            <field name="check_in_time" widget="float_time"/>
+                            <field name="check_out_time" widget="float_time"/>
+                            <field name="weekend_nights"/>
+                        </group>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="hotel_property_view_search" model="ir.ui.view">
+        <field name="name">hotel.property.search</field>
+        <field name="model">hotel.property</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" filter_domain="['|', ('name', 'ilike', self), ('code', 'ilike', self)]"/>
+                <filter name="inactive" string="Archived" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="group_company" string="Company" context="{'group_by': 'company_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="hotel_property_action" model="ir.actions.act_window">
+        <field name="name">Properties</field>
+        <field name="res_model">hotel.property</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create your first property</p>
+            <p>A property is one hotel building, posting to one company's books.</p>
+        </field>
+    </record>
+</odoo>

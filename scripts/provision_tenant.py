@@ -17,6 +17,7 @@ import sys
 
 import odoo
 from odoo import api
+from odoo.fields import Command
 from odoo.modules.registry import Registry
 from odoo.service import db as db_service
 from odoo.tools import config
@@ -68,19 +69,39 @@ def main():
 
     with Registry(tenant).cursor() as cr:
         env = api.Environment(cr, api.SUPERUSER_ID, {})
-        etb = env.ref("base.ETB")
-        etb.active = True
-        env.company.write({"name": args.company, "currency_id": etb.id})
-        admin = env.ref("base.user_admin")
-        admin.write({
-            "name": args.admin_name,
-            "login": args.admin_login,
-            "email": args.admin_login if "@" in args.admin_login else False,
-            "password": args.admin_password,
-            "tz": "Africa/Addis_Ababa",
-        })
+        configure_tenant(
+            env,
+            company=args.company,
+            admin_login=args.admin_login,
+            admin_password=args.admin_password,
+            admin_name=args.admin_name,
+        )
 
     print(f"Tenant '{tenant}' is ready. Admin login: {args.admin_login}")
+
+
+def configure_tenant(env, company, admin_login, admin_password, admin_name="Administrator"):
+    """Give a freshly cloned tenant its company and admin user.
+
+    Kept separate from main() so hotel_base's tests can run the real provisioning logic.
+    """
+    etb = env.ref("base.ETB")
+    etb.active = True
+    env.company.write({"name": company, "currency_id": etb.id})
+    admin = env.ref("base.user_admin")
+    admin.write({
+        "name": admin_name,
+        "login": admin_login,
+        "email": admin_login if "@" in admin_login else False,
+        "password": admin_password,
+        "tz": "Africa/Addis_Ababa",
+    })
+    # The tenant admin owns the hotel. hotel_base grants this in the template; make sure
+    # it survives provisioning even if the template was built differently.
+    owner = env.ref("hotel_base.group_hotel_owner", raise_if_not_found=False)
+    if owner and admin not in owner.user_ids:
+        owner.write({"user_ids": [Command.link(admin.id)]})
+    return admin
 
 
 if __name__ == "__main__":

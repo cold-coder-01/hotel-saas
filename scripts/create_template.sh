@@ -6,8 +6,8 @@ set -euo pipefail
 
 CONFIG=${ODOO_CONFIG:-/etc/odoo/odoo.conf}
 TEMPLATE=${TEMPLATE_DB:-hotel_template}
-# Modules every hotel gets. Phase 1 adds account, l10n_et, hotel_base, hotel_reservation, hotel_folio, hotel_audit.
-MODULES=${TEMPLATE_MODULES:-hotel_api}
+# Modules every hotel gets. Phase 1 still adds account, l10n_et, hotel_reservation, hotel_folio, hotel_audit.
+MODULES=${TEMPLATE_MODULES:-hotel_api,hotel_base}
 
 if [[ "${1:-}" == "--rebuild" ]]; then
   echo "Dropping ${TEMPLATE}..."
