@@ -1,5 +1,7 @@
 import "server-only";
 
+import type { HotelRole } from "@/lib/roles";
+
 export type OdooUser = {
   id: number;
   name: string;
@@ -8,6 +10,8 @@ export type OdooUser = {
   lang: string;
   tz: string | null;
   is_admin: boolean;
+  /** Hotel roles with implied ones expanded. Missing in sessions created before roles existed. */
+  roles?: HotelRole[];
   company: { id: number; name: string; currency: string };
 };
 

@@ -21,17 +21,20 @@ Full plan: https://claude.ai/artifact/GCgXqj1oyzwhGgoFnCeY47 (architecture, data
   `odoo/addons/hotel_tenant` (server-wide module, never installed) accepts the database only with the gateway key.
 - **Auth:** `POST /hotel/api/v1/auth/login` returns a 12-hour Odoo API key; Next.js stores it in an AES-GCM encrypted,
   HTTP-only cookie (`web/src/lib/session.ts`) and sends it as `Authorization: Bearer`. Routes use `auth="bearer"`.
-- **Finance:** accountants use the Odoo back office directly (`grandhotel.localhost:8069`), same database.
+- **Finance:** accountants use the Odoo back office directly (`grandhotel.localhost:8070`), same database.
 
 ## Layout
 
 ```
 odoo/addons/hotel_tenant   server-wide tenant gateway (patches odoo.http.db_filter)
-odoo/addons/hotel_api      REST API v1, JSON, errors {"error": {"code", "message"}}
+odoo/addons/hotel_api      REST API v1, JSON, errors {"error": {"code", "message"}}; common.py (@api_route), serializers.py
+odoo/addons/hotel_base     properties, floors, room types, rooms, amenities, rate plans; hotel groups
 odoo/config/odoo.conf      dbfilter=^%d$, list_db=False, hotel_gateway_key
 web/                       Next.js 16 app (App Router, TypeScript, Tailwind 4)
+  src/app/(app)/           signed-in screens inside the app shell (sidebar; nav items in src/lib/roles.ts)
+  src/lib/hotel-api.ts     typed hotel_api client (server-only), Zod schemas in src/lib/schemas.ts
 infra/docker-compose.dev.yml  Postgres 16, Odoo 19, Redis 7
-scripts/                   create_template.sh, provision_tenant.py
+scripts/                   create_template.sh, provision_tenant.py, seed_demo_hotel.py (dev data)
 docs/decisions.md          decision log: add a row for each architectural decision
 ```
 
@@ -44,6 +47,12 @@ Run from the repo root unless noted.
 - Rebuild template after module changes: `docker compose -f infra/docker-compose.dev.yml exec odoo bash /mnt/scripts/create_template.sh --rebuild`
 - Upgrade a module in one tenant: `docker compose -f infra/docker-compose.dev.yml exec odoo odoo -c /etc/odoo/odoo.conf -d grandhotel -u hotel_api --stop-after-init --no-http`
 - New tenant: `docker compose -f infra/docker-compose.dev.yml exec odoo python3 /mnt/scripts/provision_tenant.py <name> --company "<Name>" --admin-login <email> --admin-password '<pw>'`
+- Seed dev data (idempotent): `docker compose -f infra/docker-compose.dev.yml exec odoo python3 /mnt/scripts/seed_demo_hotel.py grandhotel`
+- Module tests on a throwaway database (`--test-enable` starts HTTP, so use a free port, not `--no-http`):
+  `docker compose -f infra/docker-compose.dev.yml exec odoo odoo -c /etc/odoo/odoo.conf -d hbtest -i hotel_api --test-enable --test-tags /hotel_base,/hotel_api --stop-after-init --http-port=8079`,
+  then `docker compose -f infra/docker-compose.dev.yml exec db dropdb -U odoo --force hbtest`
+- `docker` is rootless Podman; `DOCKER_HOST=unix:///run/user/$(id -u)/podman/podman.sock` is set only in
+  interactive shells (`~/.bashrc`). Non-interactive shells must export it, or they hit the system Docker daemon.
 - Next.js (in `web/`): `npm run dev`, then `npx tsc --noEmit`, `npm run lint`, `npm run build` before declaring done.
 - Dev tenant: http://grandhotel.localhost:3000, admin `admin@grandhotel.et` / `Grand2026!`
 
@@ -75,5 +84,11 @@ Run from the repo root unless noted.
 ## Current status
 
 - Phase 0 (foundation): done. Gate passed: demo tenant logs in and reaches the dashboard.
-- Phase 1 (MVP, next): `hotel_base` (properties, floors, room types, rooms, rate plans) → `hotel_reservation`
-  → `hotel_folio` → `hotel_audit` → owner dashboard with real KPIs. Add `account` and `l10n_et` to the template.
+- Phase 1 (MVP, in progress):
+  - `hotel_base`: done. In the template; grandhotel seeded with 1 property, 3 floors, 3 room types,
+    20 rooms, BAR + CORP rate plans. Staff may only write room state fields; trusted code uses `sudo()`.
+  - Rooms API (`/properties`, `/rooms`, `/room-types`, `PATCH /rooms/<id>`) + Next.js app shell and `/rooms` live room
+    map: done (61 Odoo tests; tsc, lint, build clean; smoke-tested against grandhotel).
+  - Next: `account` + `l10n_et` in the template (rebuild template, re-provision grandhotel; no migration)
+    → `hotel_reservation` → `hotel_folio` (incl. 10% service charge) → `hotel_audit` → owner dashboard with real KPIs.
+  - Open questions: see the bottom of `docs/decisions.md`.

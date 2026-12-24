@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { currentTenant } from "@/lib/current-tenant";
 import { OdooError, odooFetch, type LoginResponse } from "@/lib/odoo";
+import { homePath } from "@/lib/roles";
 import { clearSession, getSession, odooUtcToIso, setSession } from "@/lib/session";
 
 export type LoginState = { error?: string; login?: string };
@@ -16,6 +17,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
     return { error: "Enter your email and password.", login: loginValue };
   }
 
+  let destination: string;
   try {
     const result = await odooFetch<LoginResponse>(tenant, "/auth/login", {
       method: "POST",
@@ -27,6 +29,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
       expiresAt: odooUtcToIso(result.expires_at),
       user: result.user,
     });
+    destination = homePath(result.user.roles ?? []);
   } catch (error) {
     if (error instanceof OdooError) {
       if (error.status === 401) return { error: "Wrong email or password.", login: loginValue };
@@ -35,7 +38,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
     return { error: "The hotel server is not responding. Try again in a moment.", login: loginValue };
   }
 
-  redirect("/dashboard");
+  redirect(destination);
 }
 
 export async function logout() {

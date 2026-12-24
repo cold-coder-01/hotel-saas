@@ -1,0 +1,140 @@
+"""Helpers shared by every hotel_api controller.
+
+Errors are always JSON: {"error": {"code": ..., "message": ...}}.
+"""
+
+import functools
+import json
+import logging
+from datetime import date
+
+from odoo.exceptions import AccessError, MissingError, UserError, ValidationError
+from odoo.http import request
+
+_logger = logging.getLogger(__name__)
+
+API = "/hotel/api/v1"
+
+
+class ApiError(Exception):
+    """Raise from a route to return a JSON error with this status and code."""
+
+    def __init__(self, status, code, message):
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.message = message
+
+
+def json_response(data, status=200):
+    return request.make_json_response(data, status=status)
+
+
+def error_response(code, message, status):
+    return json_response({"error": {"code": code, "message": message}}, status=status)
+
+
+def _exception_message(exc):
+    return exc.args[0] if exc.args else str(exc)
+
+
+def api_route(func):
+    """Turn exceptions raised by a route into JSON errors.
+
+    Put it *under* @http.route. On any error the transaction is rolled back: the route
+    returns a normal response, so Odoo would otherwise commit half-done writes.
+    """
+
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        try:
+            return func(*args, **kwargs)
+        except ApiError as exc:
+            request.env.cr.rollback()
+            return error_response(exc.code, exc.message, exc.status)
+        except MissingError:
+            request.env.cr.rollback()
+            return error_response("not_found", "Record not found", 404)
+        except AccessError as exc:
+            request.env.cr.rollback()
+            return error_response("forbidden", _exception_message(exc), 403)
+        except (ValidationError, UserError) as exc:
+            request.env.cr.rollback()
+            return error_response("validation_error", _exception_message(exc), 422)
+        except Exception:
+            request.env.cr.rollback()
+            _logger.exception("Unhandled error in %s", request.httprequest.path)
+            return error_response("internal_error", "Unexpected server error", 500)
+
+    return wrapper
+
+
+def read_body():
+    """The request body as a dict; ApiError(400) if it is not a JSON object."""
+    raw = request.httprequest.get_data(cache=False) or b"{}"
+    try:
+        body = json.loads(raw)
+    except ValueError:
+        body = None
+    if not isinstance(body, dict):
+        raise ApiError(400, "bad_request", "Body must be a JSON object")
+    return body
+
+
+# Query-string parsing. Every helper returns None when the parameter is absent or empty.
+
+def query_int(name):
+    value = request.httprequest.args.get(name)
+    if value in (None, ""):
+        return None
+    try:
+        number = int(value)
+    except ValueError:
+        number = 0
+    if number <= 0:
+        raise ApiError(400, "bad_request", f"{name} must be a positive integer")
+    return number
+
+
+def query_bool(name):
+    value = request.httprequest.args.get(name)
+    if value in (None, ""):
+        return None
+    if value.lower() in ("true", "1"):
+        return True
+    if value.lower() in ("false", "0"):
+        return False
+    raise ApiError(400, "bad_request", f"{name} must be true or false")
+
+
+def query_date(name):
+    value = request.httprequest.args.get(name)
+    if value in (None, ""):
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise ApiError(400, "bad_request", f"{name} must be a date (YYYY-MM-DD)") from None
+
+
+def query_enum_list(name, allowed):
+    value = request.httprequest.args.get(name)
+    if value in (None, ""):
+        return None
+    items = [item.strip() for item in value.split(",") if item.strip()]
+    invalid = [item for item in items if item not in allowed]
+    if invalid or not items:
+        raise ApiError(400, "bad_request", f"{name} must be a comma-separated list of: {', '.join(allowed)}")
+    return items
+
+
+def get_visible(model, record_id):
+    """The record if the current user can see it (record rules applied), else ApiError(404).
+
+    search() rather than browse().exists(): exists() ignores record rules, so a record of
+    another company would then fail later with 403 and reveal that it exists.
+    """
+    record = request.env[model].search([("id", "=", record_id)], limit=1)
+    if not record:
+        raise ApiError(404, "not_found", "Record not found")
+    return record
