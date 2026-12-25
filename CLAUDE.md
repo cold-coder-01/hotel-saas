@@ -29,7 +29,7 @@ Full plan: https://claude.ai/artifact/GCgXqj1oyzwhGgoFnCeY47 (architecture, data
 odoo/addons/hotel_tenant   server-wide tenant gateway (patches odoo.http.db_filter)
 odoo/addons/hotel_api      REST API v1, JSON, errors {"error": {"code", "message"}}; common.py (@api_route), serializers.py
 odoo/addons/hotel_base     properties, floors, room types, rooms, amenities, rate plans; hotel groups
-odoo/addons/hotel_account_reports  MIS P&L + balance sheet, fiscal-year date ranges (AGPL-3, data only)
+odoo/addons/hotel_account_reports  MIS P&L + balance sheet, fiscal-year date ranges, OCA wizard defaults (AGPL-3)
 odoo/oca/<repo>            OCA git submodules, UNMODIFIED, pinned in odoo/oca/pins.txt (never edit files here)
 odoo/oca-addons/           symlinks to the OCA modules we use; this folder (not odoo/oca) is on addons_path
 odoo/config/odoo.conf      dbfilter=^%d$, list_db=False, hotel_gateway_key
@@ -109,6 +109,7 @@ Run from the repo root unless noted.
   - OCA accounting reports: done. `account_financial_report`, `account_tax_balance`, `mis_builder` (+ `report_xlsx`,
     `date_range`) as pinned submodules; `hotel_account_reports` with MIS P&L and balance sheet on Ethiopian fiscal years;
     six `l10n_et` account types corrected; Owner reads reports read-only, the admin (accountant) has full accounting,
-    staff see nothing (decision 29); all in the build check (74 Odoo tests; reports run in the back office).
+    staff see nothing (decision 29); General Ledger / Trial Balance open on the current fiscal year (decision 30);
+    all in the build check (79 Odoo tests; reports run in the back office).
   - Next: `hotel_reservation` → `hotel_folio` (incl. 10% service charge) → `hotel_audit` → owner dashboard with real KPIs.
   - Open questions: see the bottom of `docs/decisions.md`.

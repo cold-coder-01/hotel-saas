@@ -4,8 +4,9 @@
     "version": "19.0.0.1.0",
     "category": "Accounting/Accounting",
     # AGPL-3, unlike the other hotel_* modules (LGPL-3): it depends on AGPL-3 OCA modules.
-    # See docs/decisions.md. It holds report data only, no business logic, plus one access rule:
-    # Hotel Owner implies account.group_account_readonly (reports and journal entries, read-only).
+    # See docs/decisions.md. It holds report data, no business logic, plus one access rule
+    # (Hotel Owner implies account.group_account_readonly: reports and journal entries, read-only)
+    # and the fiscal-year defaults of the OCA General Ledger / Trial Balance wizards (models/).
     "license": "AGPL-3",
     "author": "Synergy Tech Solution",
     # account_financial_report and account_tax_balance are not used by the data here; they are

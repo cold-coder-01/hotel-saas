@@ -74,7 +74,8 @@ def finalize(env):
         f"Template OK: chart {company.chart_template}, {company.currency_id.name}, "
         f"fiscal year ends {company.fiscalyear_last_day}/{company.fiscalyear_last_month}, "
         f"sale tax {company.account_sale_tax_id.name}, purchase tax {company.account_purchase_tax_id.name}, "
-        f"{len(ACCOUNT_TYPES)} account types corrected, {len(MODULES)} modules, MIS P&L + balance sheet"
+        f"{len(ACCOUNT_TYPES)} account types corrected, {len(MODULES)} modules, MIS P&L + balance sheet, "
+        f"ledger/trial balance open on the current fiscal year"
     )
 
 
@@ -154,6 +155,13 @@ def _check_reports(env, company):
     ])
     if len(fy) != 1:
         problems.append(f"expected one fiscal-year date range covering {today}, found {len(fy)}")
+    else:
+        # The OCA General Ledger / Trial Balance open on that fiscal year (hotel_account_reports).
+        for model in ("general.ledger.report.wizard", "trial.balance.report.wizard"):
+            values = env[model].default_get(["date_range_id", "date_from", "date_to", "company_id"])
+            got = (values.get("date_range_id"), values.get("date_from"), values.get("date_to"))
+            if got != (fy.id, fy.date_start, fy.date_end):
+                problems.append(f"{model} opens on {got}, expected {fy.name} ({fy.date_start} - {fy.date_end})")
 
     # Both ready-made reports compute, with all their columns valid.
     for xmlid in ("hotel_account_reports.mis_instance_pl", "hotel_account_reports.mis_instance_bs"):

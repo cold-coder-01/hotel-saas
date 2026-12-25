@@ -3,7 +3,7 @@ from datetime import date
 from odoo import fields
 from odoo.exceptions import AccessError
 from odoo.fields import Command
-from odoo.tests import TransactionCase, new_test_user, tagged
+from odoo.tests import Form, TransactionCase, freeze_time, new_test_user, tagged
 
 REPORT_MENUS = (
     "mis_builder.mis_report_finance_menu",
@@ -179,6 +179,65 @@ class TestHotelAccountReports(TransactionCase):
                 for name in OCA_WIZARDS:
                     with self.assertRaises(AccessError):
                         self._run_oca_report(user, name)
+
+    # --- wizard defaults -----------------------------------------------------------
+
+    def test_wizards_open_on_the_current_fiscal_year(self):
+        owner = self.users["owner"]
+        fy = self._fiscal_year()
+        for name in OCA_WIZARDS:
+            model = OCA_WIZARDS[name][0]
+            with self.subTest(wizard=name):
+                # As the back office opens it: defaults, then onchanges (incl. the company one).
+                form = Form(self.env[model].with_user(owner))
+                self.assertEqual(form.date_range_id, fy)
+                self.assertEqual((form.date_from, form.date_to), (fy.date_start, fy.date_end))
+                wizard = form.save()
+                html, _ = self.env["ir.actions.report"].with_user(owner)._render_qweb_html(
+                    OCA_WIZARDS[name][1], wizard.ids, data=wizard._prepare_report_data())
+                self.assertIn("110000", html.decode() if isinstance(html, bytes) else str(html))
+
+    def test_wizard_default_follows_the_date(self):
+        # 8 July - 31 December is where OCA's own General Ledger default leaves the start date empty.
+        fy_2026 = ("FY 2026/27 (2019 EFY)", date(2026, 7, 8), date(2027, 7, 7))
+        cases = {
+            "2026-07-07": ("FY 2025/26 (2018 EFY)", date(2025, 7, 8), date(2026, 7, 7)),
+            "2026-07-08": fy_2026,
+            "2026-12-25": fy_2026,
+            "2027-01-01": fy_2026,
+            "2027-07-07": fy_2026,
+        }
+        for day, (name, start, end) in cases.items():
+            for model, _html, _xlsx in OCA_WIZARDS.values():
+                with self.subTest(day=day, wizard=model), freeze_time(day):
+                    values = self.env[model].default_get(["date_range_id", "date_from", "date_to", "company_id"])
+                    fy = self.env["date.range"].browse(values["date_range_id"])
+                    self.assertEqual((fy.name, values["date_from"], values["date_to"]), (name, start, end))
+
+    def test_wizard_default_keeps_context_dates(self):
+        # A caller that asks for a period (context defaults) gets that period, not the fiscal year.
+        for model, _html, _xlsx in OCA_WIZARDS.values():
+            with self.subTest(wizard=model):
+                values = self.env[model].with_context(
+                    default_date_from="2026-12-01", default_date_to="2026-12-31",
+                ).default_get(["date_range_id", "date_from", "date_to"])
+                self.assertFalse(values.get("date_range_id"))
+                self.assertEqual((str(values["date_from"]), str(values["date_to"])), ("2026-12-01", "2026-12-31"))
+
+    def test_wizard_default_without_a_fiscal_year_range(self):
+        # Past the last range (FY 2030/31) the OCA defaults stay; nothing breaks.
+        with freeze_time("2032-01-15"):
+            values = self.env["trial.balance.report.wizard"].default_get(["date_range_id", "date_from", "date_to"])
+        self.assertFalse(values.get("date_range_id"))
+
+    def test_open_items_and_aged_balance_keep_all_open_entries(self):
+        # Their start date drops older entries, so it stays empty: last year's unpaid invoices
+        # must still show. "As of" stays today.
+        for model in ("open.items.report.wizard", "aged.partner.balance.report.wizard"):
+            with self.subTest(wizard=model):
+                values = self.env[model].default_get(["date_at", "date_from"])
+                self.assertEqual(values["date_at"], self.today)
+                self.assertFalse(values.get("date_from"))
 
     def test_fiscal_years_run_8_july_to_7_july(self):
         ranges = self.env["date.range"].search(
