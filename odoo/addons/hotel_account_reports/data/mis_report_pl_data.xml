@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keep the KPI names stable (instances, tests and
+     scripts/configure_template.py refer to them).
+     Profit and loss. Accounts are selected by account_type, so accounts added later (e.g. hotel revenue
+     accounts) land in the right line; expenses are split by the l10n_et code ranges 5xxx/61xx-64xx, and
+     "Other expenses" catches every expense account outside them. Signs: income shown positive. -->
+<odoo>
+    <record id="mis_report_pl" model="mis.report">
+        <field name="name">Profit and loss</field>
+        <field name="description">Ethiopian chart (l10n_et), by account type</field>
+        <field name="style_id" ref="style_report"/>
+    </record>
+    <record id="mis_report_pl_kpi_rev" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_pl"/>
+        <field name="sequence">10</field>
+        <field name="name">rev</field>
+        <field name="description">Revenue</field>
+        <field name="expression">-balp[('account_type', '=', 'income')]</field>
+        <field name="style_id" ref="style_line"/>
+        <field name="auto_expand_accounts" eval="True"/>
+        <field name="auto_expand_accounts_style_id" ref="style_line"/>
+    </record>
+    <record id="mis_report_pl_kpi_cos" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_pl"/>
+        <field name="sequence">20</field>
+        <field name="name">cos</field>
+        <field name="description">Cost of sales (5xxx)</field>
+        <field name="expression">balp[('account_type', 'in', ('expense', 'expense_depreciation', 'expense_direct_cost')), ('code', '=like', '5%')]</field>
+        <field name="style_id" ref="style_line"/>
+        <field name="auto_expand_accounts" eval="True"/>
+        <field name="auto_expand_accounts_style_id" ref="style_line"/>
+    </record>
+    <record id="mis_report_pl_kpi_gross" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_pl"/>
+        <field name="sequence">30</field>
+        <field name="name">gross</field>
+        <field name="description">Gross profit</field>
+        <field name="expression">rev - cos</field>
+        <field name="style_id" ref="style_total"/>
+        <field name="auto_expand_accounts" eval="False"/>
+    </record>
+    <record id="mis_report_pl_kpi_other_inc" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_pl"/>
+        <field name="sequence">40</field>
+        <field name="name">other_inc</field>
+        <field name="description">Other income</field>
+        <field name="expression">-balp[('account_type', '=', 'income_other')]</field>
+        <field name="style_id" ref="style_line"/>
+        <field name="auto_expand_accounts" eval="True"/>
+        <field name="auto_expand_accounts_style_id" ref="style_line"/>
+    </record>
+    <record id="mis_report_pl_kpi_staff" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_pl"/>
+        <field name="sequence">50</field>
+        <field name="name">staff</field>
+        <field name="description">Staff costs (61xx)</field>
+        <field name="expression">balp[('account_type', 'in', ('expense', 'expense_depreciation', 'expense_direct_cost')), ('code', '=like', '61%')]</field>
+        <field name="style_id" ref="style_line"/>
+        <field name="auto_expand_accounts" eval="True"/>
+        <field name="auto_expand_accounts_style_id" ref="style_line"/>
+    </record>
+    <record id="mis_report_pl_kpi_opex" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_pl"/>
+        <field name="sequence">60</field>
+        <field name="name">opex</field>
+        <field name="description">Operating expenses (62xx)</field>
+        <field name="expression">balp[('account_type', 'in', ('expense', 'expense_depreciation', 'expense_direct_cost')), ('code', '=like', '62%')]</field>
+        <field name="style_id" ref="style_line"/>
+        <field name="auto_expand_accounts" eval="True"/>
+        <field name="auto_expand_accounts_style_id" ref="style_line"/>
+    </record>
+    <record id="mis_report_pl_kpi_dep" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_pl"/>
+        <field name="sequence">70</field>
+        <field name="name">dep</field>
+        <field name="description">Depreciation and construction (63xx)</field>
+        <field name="expression">balp[('account_type', 'in', ('expense', 'expense_depreciation', 'expense_direct_cost')), ('code', '=like', '63%')]</field>
+        <field name="style_id" ref="style_line"/>
+        <field name="auto_expand_accounts" eval="True"/>
+        <field name="auto_expand_accounts_style_id" ref="style_line"/>
+    </record>
+    <record id="mis_report_pl_kpi_fin" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_pl"/>
+        <field name="sequence">80</field>
+        <field name="name">fin</field>
+        <field name="description">Finance costs (64xx)</field>
+        <field name="expression">balp[('account_type', 'in', ('expense', 'expense_depreciation', 'expense_direct_cost')), ('code', '=like', '64%')]</field>
+        <field name="style_id" ref="style_line"/>
+        <field name="auto_expand_accounts" eval="True"/>
+        <field name="auto_expand_accounts_style_id" ref="style_line"/>
+    </record>
+    <record id="mis_report_pl_kpi_other_exp" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_pl"/>
+        <field name="sequence">90</field>
+        <field name="name">other_exp</field>
+        <field name="description">Other expenses</field>
+        <field name="expression">exp_all - cos - staff - opex - dep - fin</field>
+        <field name="style_id" ref="style_line"/>
+        <field name="auto_expand_accounts" eval="False"/>
+    </record>
+    <record id="mis_report_pl_kpi_exp_total" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_pl"/>
+        <field name="sequence">100</field>
+        <field name="name">exp_total</field>
+        <field name="description">Total expenses</field>
+        <field name="expression">staff + opex + dep + fin + other_exp</field>
+        <field name="style_id" ref="style_total"/>
+        <field name="auto_expand_accounts" eval="False"/>
+    </record>
+    <record id="mis_report_pl_kpi_net" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_pl"/>
+        <field name="sequence">110</field>
+        <field name="name">net</field>
+        <field name="description">Net profit</field>
+        <field name="expression">gross + other_inc - exp_total</field>
+        <field name="style_id" ref="style_total"/>
+        <field name="auto_expand_accounts" eval="False"/>
+    </record>
+    <record id="mis_report_pl_kpi_exp_all" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_pl"/>
+        <field name="sequence">120</field>
+        <field name="name">exp_all</field>
+        <field name="description">All expense accounts</field>
+        <field name="expression">balp[('account_type', 'in', ('expense', 'expense_depreciation', 'expense_direct_cost'))]</field>
+        <field name="style_id" ref="style_hidden"/>
+        <field name="auto_expand_accounts" eval="False"/>
+    </record>
+</odoo>

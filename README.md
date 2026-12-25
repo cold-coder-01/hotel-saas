@@ -4,16 +4,23 @@ Multi-tenant hotel management system: **Odoo 19 Community** (engine, accounting)
 Every hotel gets its own PostgreSQL database, cloned from `hotel_template`; the subdomain picks the database.
 
 ```
-odoo/      Odoo image, config and our addons (hotel_tenant, hotel_api)
-web/       Next.js app (tenant from subdomain, login, dashboard)
+odoo/      Odoo image, config and our addons (hotel_tenant, hotel_api, hotel_base, hotel_account_reports)
+odoo/oca/  OCA repositories as git submodules (unmodified, pinned in odoo/oca/pins.txt)
+web/       Next.js app (tenant from subdomain, login, rooms, dashboard)
 infra/     docker compose files
-scripts/   create_template.sh, provision_tenant.py
+scripts/   create_template.sh, configure_template.py, provision_tenant.py, seed_demo_hotel.py, check_oca.sh
 docs/      decisions and API notes
 ```
 
 ## Quick start (development)
 
 Requirements: Docker (or Podman with `podman compose`), Node.js 22.
+
+0. Clone with the OCA submodules (or, in an existing clone, `git submodule update --init`):
+
+   ```bash
+   git clone --recurse-submodules <repo-url>
+   ```
 
 1. Start Postgres, Odoo and Redis:
 

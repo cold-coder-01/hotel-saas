@@ -29,13 +29,16 @@ Full plan: https://claude.ai/artifact/GCgXqj1oyzwhGgoFnCeY47 (architecture, data
 odoo/addons/hotel_tenant   server-wide tenant gateway (patches odoo.http.db_filter)
 odoo/addons/hotel_api      REST API v1, JSON, errors {"error": {"code", "message"}}; common.py (@api_route), serializers.py
 odoo/addons/hotel_base     properties, floors, room types, rooms, amenities, rate plans; hotel groups
+odoo/addons/hotel_account_reports  MIS P&L + balance sheet, fiscal-year date ranges (AGPL-3, data only)
+odoo/oca/<repo>            OCA git submodules, UNMODIFIED, pinned in odoo/oca/pins.txt (never edit files here)
+odoo/oca-addons/           symlinks to the OCA modules we use; this folder (not odoo/oca) is on addons_path
 odoo/config/odoo.conf      dbfilter=^%d$, list_db=False, hotel_gateway_key
 web/                       Next.js 16 app (App Router, TypeScript, Tailwind 4)
   src/app/(app)/           signed-in screens inside the app shell (sidebar; nav items in src/lib/roles.ts)
   src/lib/hotel-api.ts     typed hotel_api client (server-only), Zod schemas in src/lib/schemas.ts
 infra/docker-compose.dev.yml  Postgres 16, Odoo 19, Redis 7
 scripts/                   create_template.sh (+ configure_template.py: ET company, chart, fiscal year, build check),
-                           provision_tenant.py, seed_demo_hotel.py (dev data)
+                           provision_tenant.py, seed_demo_hotel.py (dev data), check_oca.sh (OCA pins unmodified)
 docs/decisions.md          decision log: add a row for each architectural decision
 ```
 
@@ -51,9 +54,12 @@ Run from the repo root unless noted.
 - Seed dev data (idempotent): `docker compose -f infra/docker-compose.dev.yml exec odoo python3 /mnt/scripts/seed_demo_hotel.py grandhotel`
 - Module tests on a throwaway database built like the template (account + l10n_et, ET, ETB):
   `docker compose -f infra/docker-compose.dev.yml exec -e TEMPLATE_DB=hbtest odoo bash /mnt/scripts/create_template.sh --rebuild`, then
-  `docker compose -f infra/docker-compose.dev.yml exec odoo odoo -c /etc/odoo/odoo.conf -d hbtest -u hotel_base,hotel_api --test-enable --test-tags /hotel_base,/hotel_api --stop-after-init --http-port=8079`
+  `docker compose -f infra/docker-compose.dev.yml exec odoo odoo -c /etc/odoo/odoo.conf -d hbtest -u hotel_base,hotel_api,hotel_account_reports --test-enable --test-tags /hotel_base,/hotel_api,/hotel_account_reports --stop-after-init --http-port=8079`
   (`--test-enable` starts HTTP, so use a free port, not `--no-http`),
   then `docker compose -f infra/docker-compose.dev.yml exec db dropdb -U odoo --force hbtest`
+- OCA submodules: fresh clone `git clone --recurse-submodules`, existing clone `git submodule update --init`.
+  Before committing anything that touches `odoo/oca*`: `bash scripts/check_oca.sh` (pins match, no local changes).
+  Moving a pin: check out the new commit in the submodule, update `odoo/oca/pins.txt` and decision 24.
 - `docker` is rootless Podman; `DOCKER_HOST=unix:///run/user/$(id -u)/podman/podman.sock` is set only in
   interactive shells (`~/.bashrc`). Non-interactive shells must export it, or they hit the system Docker daemon.
 - Next.js (in `web/`): `npm run dev`, then `npx tsc --noEmit`, `npm run lint`, `npm run build` before declaring done.
@@ -64,6 +70,8 @@ Run from the repo root unless noted.
 
 ### Odoo 19
 - Module names `hotel_*`, version `19.0.x.y.z`, license LGPL-3, author "Synergy Tech Solution".
+  Only exception: `hotel_account_reports` is AGPL-3 (depends on AGPL OCA modules); no other `hotel_*` module may
+  depend on it or on any AGPL module (decision 25). OCA code is used unmodified (decision 24).
 - Build on native models (`res.partner`, `product.product`, `account.move`, `res.company`); don't duplicate them.
 - New API routes go in `hotel_api` under `/hotel/api/v1/...`, `type="http"`, `auth="bearer"`, `csrf=False`,
   `save_session=False`, returning `request.make_json_response`. Business logic lives in models, not controllers.
@@ -98,6 +106,9 @@ Run from the repo root unless noted.
     map: done (61 Odoo tests; tsc, lint, build clean; smoke-tested against grandhotel).
   - `account` + `l10n_et` in the template: done. Country ET, ETB, chart `et`, VAT 15% default sale tax (tax-excluded)
     on room-night products, fiscal year ends 7 July; grandhotel re-provisioned and seeded (66 Odoo tests; staff roles smoke-tested on /rooms).
-  - Next: OCA accounting reports (`account_financial_report`, `account_tax_balance`, `mis_builder`; decision 22)
-    → `hotel_reservation` → `hotel_folio` (incl. 10% service charge) → `hotel_audit` → owner dashboard with real KPIs.
+  - OCA accounting reports: done. `account_financial_report`, `account_tax_balance`, `mis_builder` (+ `report_xlsx`,
+    `date_range`) as pinned submodules; `hotel_account_reports` with MIS P&L and balance sheet on Ethiopian fiscal years;
+    six `l10n_et` account types corrected; Owner reads reports read-only, the admin (accountant) has full accounting,
+    staff see nothing (decision 29); all in the build check (74 Odoo tests; reports run in the back office).
+  - Next: `hotel_reservation` → `hotel_folio` (incl. 10% service charge) → `hotel_audit` → owner dashboard with real KPIs.
   - Open questions: see the bottom of `docs/decisions.md`.

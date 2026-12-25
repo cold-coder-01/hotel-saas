@@ -1,0 +1,16 @@
+[submodule "odoo/oca/account-financial-reporting"]
+	path = odoo/oca/account-financial-reporting
+	url = https://github.com/OCA/account-financial-reporting.git
+	branch = 19.0
+[submodule "odoo/oca/mis-builder"]
+	path = odoo/oca/mis-builder
+	url = https://github.com/OCA/mis-builder.git
+	branch = 19.0
+[submodule "odoo/oca/reporting-engine"]
+	path = odoo/oca/reporting-engine
+	url = https://github.com/OCA/reporting-engine.git
+	branch = 19.0
+[submodule "odoo/oca/server-ux"]
+	path = odoo/oca/server-ux
+	url = https://github.com/OCA/server-ux.git
+	branch = 19.0

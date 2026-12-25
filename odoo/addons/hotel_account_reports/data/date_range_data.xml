@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ethiopian fiscal years: 8 July (Hamle 1) to 7 July (Sene 30). Hamle 1 is always 8 July, leap years included.
+     Named after the E.C. year in which the fiscal year ends: FY 2026/27 = 2019 EFY.
+     Shared by all companies of the tenant. Add a range each year (Accounting > Configuration > Date Ranges). -->
+<odoo noupdate="1">
+    <record id="date_range_type_fiscal_year" model="date.range.type">
+        <field name="name">Fiscal year</field>
+        <field name="allow_overlap" eval="False"/>
+        <field name="company_id" eval="False"/>
+    </record>
+
+    <record id="date_range_fy_2024" model="date.range">
+        <field name="name">FY 2024/25 (2017 EFY)</field>
+        <field name="type_id" ref="date_range_type_fiscal_year"/>
+        <field name="date_start">2024-07-08</field>
+        <field name="date_end">2025-07-07</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="date_range_fy_2025" model="date.range">
+        <field name="name">FY 2025/26 (2018 EFY)</field>
+        <field name="type_id" ref="date_range_type_fiscal_year"/>
+        <field name="date_start">2025-07-08</field>
+        <field name="date_end">2026-07-07</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="date_range_fy_2026" model="date.range">
+        <field name="name">FY 2026/27 (2019 EFY)</field>
+        <field name="type_id" ref="date_range_type_fiscal_year"/>
+        <field name="date_start">2026-07-08</field>
+        <field name="date_end">2027-07-07</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="date_range_fy_2027" model="date.range">
+        <field name="name">FY 2027/28 (2020 EFY)</field>
+        <field name="type_id" ref="date_range_type_fiscal_year"/>
+        <field name="date_start">2027-07-08</field>
+        <field name="date_end">2028-07-07</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="date_range_fy_2028" model="date.range">
+        <field name="name">FY 2028/29 (2021 EFY)</field>
+        <field name="type_id" ref="date_range_type_fiscal_year"/>
+        <field name="date_start">2028-07-08</field>
+        <field name="date_end">2029-07-07</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="date_range_fy_2029" model="date.range">
+        <field name="name">FY 2029/30 (2022 EFY)</field>
+        <field name="type_id" ref="date_range_type_fiscal_year"/>
+        <field name="date_start">2029-07-08</field>
+        <field name="date_end">2030-07-07</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="date_range_fy_2030" model="date.range">
+        <field name="name">FY 2030/31 (2023 EFY)</field>
+        <field name="type_id" ref="date_range_type_fiscal_year"/>
+        <field name="date_start">2030-07-08</field>
+        <field name="date_end">2031-07-07</field>
+        <field name="company_id" eval="False"/>
+    </record>
+</odoo>

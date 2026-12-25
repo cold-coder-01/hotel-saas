@@ -31,6 +31,8 @@ services:
       PASSWORD: ${POSTGRES_PASSWORD:-odoo}
     volumes:
       - ../odoo/addons:/mnt/extra-addons # live code: restart odoo to pick up Python changes
+      - ../odoo/oca:/mnt/oca:ro # OCA submodules, unmodified (read-only also keeps .pyc files out of them)
+      - ../odoo/oca-addons:/mnt/oca-addons:ro # links to the OCA modules on addons_path
       - ../odoo/config/odoo.conf:/etc/odoo/odoo.conf:ro
       - ../scripts:/mnt/scripts:ro
       - odoo-data:/var/lib/odoo

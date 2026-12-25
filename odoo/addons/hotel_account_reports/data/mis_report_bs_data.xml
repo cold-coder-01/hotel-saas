@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keep the KPI names stable (instances, tests and
+     scripts/configure_template.py refer to them).
+     Balance sheet (ending balances). Accounts are selected by account_type. Liabilities and equity shown
+     positive. "Profit to date" is the balance of all income and expense accounts (Odoo doesn't close the
+     year into equity), so the check line is 0 when the books balance. -->
+<odoo>
+    <record id="mis_report_bs" model="mis.report">
+        <field name="name">Balance sheet</field>
+        <field name="description">Ethiopian chart (l10n_et), by account type</field>
+        <field name="style_id" ref="style_report"/>
+    </record>
+    <record id="mis_report_bs_kpi_ca" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_bs"/>
+        <field name="sequence">10</field>
+        <field name="name">ca</field>
+        <field name="description">Current assets</field>
+        <field name="expression">bale[('account_type', 'in', ('asset_receivable', 'asset_cash', 'asset_current', 'asset_prepayments'))]</field>
+        <field name="style_id" ref="style_line"/>
+        <field name="auto_expand_accounts" eval="True"/>
+        <field name="auto_expand_accounts_style_id" ref="style_line"/>
+    </record>
+    <record id="mis_report_bs_kpi_nca" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_bs"/>
+        <field name="sequence">20</field>
+        <field name="name">nca</field>
+        <field name="description">Fixed and non-current assets</field>
+        <field name="expression">bale[('account_type', 'in', ('asset_fixed', 'asset_non_current'))]</field>
+        <field name="style_id" ref="style_line"/>
+        <field name="auto_expand_accounts" eval="True"/>
+        <field name="auto_expand_accounts_style_id" ref="style_line"/>
+    </record>
+    <record id="mis_report_bs_kpi_assets" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_bs"/>
+        <field name="sequence">30</field>
+        <field name="name">assets</field>
+        <field name="description">Total assets</field>
+        <field name="expression">ca + nca</field>
+        <field name="style_id" ref="style_total"/>
+        <field name="auto_expand_accounts" eval="False"/>
+    </record>
+    <record id="mis_report_bs_kpi_cl" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_bs"/>
+        <field name="sequence">40</field>
+        <field name="name">cl</field>
+        <field name="description">Current liabilities</field>
+        <field name="expression">-bale[('account_type', 'in', ('liability_payable', 'liability_credit_card', 'liability_current'))]</field>
+        <field name="style_id" ref="style_line"/>
+        <field name="auto_expand_accounts" eval="True"/>
+        <field name="auto_expand_accounts_style_id" ref="style_line"/>
+    </record>
+    <record id="mis_report_bs_kpi_ncl" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_bs"/>
+        <field name="sequence">50</field>
+        <field name="name">ncl</field>
+        <field name="description">Non-current liabilities</field>
+        <field name="expression">-bale[('account_type', '=', 'liability_non_current')]</field>
+        <field name="style_id" ref="style_line"/>
+        <field name="auto_expand_accounts" eval="True"/>
+        <field name="auto_expand_accounts_style_id" ref="style_line"/>
+    </record>
+    <record id="mis_report_bs_kpi_liabilities" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_bs"/>
+        <field name="sequence">60</field>
+        <field name="name">liabilities</field>
+        <field name="description">Total liabilities</field>
+        <field name="expression">cl + ncl</field>
+        <field name="style_id" ref="style_total"/>
+        <field name="auto_expand_accounts" eval="False"/>
+    </record>
+    <record id="mis_report_bs_kpi_capital" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_bs"/>
+        <field name="sequence">70</field>
+        <field name="name">capital</field>
+        <field name="description">Capital and reserves</field>
+        <field name="expression">-bale[('account_type', 'in', ('equity', 'equity_unaffected'))]</field>
+        <field name="style_id" ref="style_line"/>
+        <field name="auto_expand_accounts" eval="True"/>
+        <field name="auto_expand_accounts_style_id" ref="style_line"/>
+    </record>
+    <record id="mis_report_bs_kpi_earnings" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_bs"/>
+        <field name="sequence">80</field>
+        <field name="name">earnings</field>
+        <field name="description">Profit to date (all income and expense accounts)</field>
+        <field name="expression">-bale[('account_type', 'in', ('income', 'income_other', 'expense', 'expense_depreciation', 'expense_direct_cost'))]</field>
+        <field name="style_id" ref="style_line"/>
+        <field name="auto_expand_accounts" eval="False"/>
+    </record>
+    <record id="mis_report_bs_kpi_equity" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_bs"/>
+        <field name="sequence">90</field>
+        <field name="name">equity</field>
+        <field name="description">Total equity</field>
+        <field name="expression">capital + earnings</field>
+        <field name="style_id" ref="style_total"/>
+        <field name="auto_expand_accounts" eval="False"/>
+    </record>
+    <record id="mis_report_bs_kpi_liab_equity" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_bs"/>
+        <field name="sequence">100</field>
+        <field name="name">liab_equity</field>
+        <field name="description">Total liabilities and equity</field>
+        <field name="expression">liabilities + equity</field>
+        <field name="style_id" ref="style_total"/>
+        <field name="auto_expand_accounts" eval="False"/>
+    </record>
+    <record id="mis_report_bs_kpi_check" model="mis.report.kpi">
+        <field name="report_id" ref="mis_report_bs"/>
+        <field name="sequence">110</field>
+        <field name="name">check</field>
+        <field name="description">Check: assets - liabilities - equity (must be 0)</field>
+        <field name="expression">assets - liab_equity</field>
+        <field name="style_id" ref="style_check"/>
+        <field name="auto_expand_accounts" eval="False"/>
+        <field name="compare_method">none</field>
+    </record>
+</odoo>

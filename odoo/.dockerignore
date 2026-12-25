@@ -1,0 +1,4 @@
+# Build context is odoo/. Keep git metadata and caches out of the image.
+**/.git
+**/__pycache__
+**/*.py[cod]

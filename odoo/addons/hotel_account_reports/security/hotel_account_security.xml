@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Owners see the accounting reports (MIS, OCA ledgers and trial balance) and journal entries, read-only.
+         The OCA and MIS menus require account.group_account_readonly, which the Invoicing groups don't imply
+         in Community. Lives here, not in hotel_base, because hotel_base doesn't depend on account. -->
+    <record id="hotel_base.group_hotel_owner" model="res.groups">
+        <field name="implied_ids" eval="[Command.link(ref('account.group_account_readonly'))]"/>
+    </record>
+</odoo>

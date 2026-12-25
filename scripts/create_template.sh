@@ -6,8 +6,9 @@ set -euo pipefail
 
 CONFIG=${ODOO_CONFIG:-/etc/odoo/odoo.conf}
 TEMPLATE=${TEMPLATE_DB:-hotel_template}
-# Modules every hotel gets. Phase 1 still adds hotel_reservation, hotel_folio, hotel_audit.
-MODULES=${TEMPLATE_MODULES:-account,l10n_et,hotel_base,hotel_api}
+# Modules every hotel gets (hotel_account_reports pulls in the OCA report modules).
+# Phase 1 still adds hotel_reservation, hotel_folio, hotel_audit.
+MODULES=${TEMPLATE_MODULES:-account,l10n_et,hotel_base,hotel_api,hotel_account_reports}
 SCRIPTS_DIR=$(cd "$(dirname "$0")" && pwd)
 
 if [[ "${1:-}" == "--rebuild" ]]; then
