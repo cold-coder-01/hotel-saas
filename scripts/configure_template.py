@@ -153,6 +153,9 @@ def _check_reports(env, company):
         ("type_id", "=", env.ref("hotel_account_reports.date_range_type_fiscal_year").id),
         ("date_start", "<=", today), ("date_end", ">=", today),
     ])
+    cron = env.ref("hotel_account_reports.ir_cron_create_next_fiscal_year", raise_if_not_found=False)
+    if not cron or not cron.active:
+        problems.append("the yearly job that adds next fiscal year's date range is missing or inactive")
     if len(fy) != 1:
         problems.append(f"expected one fiscal-year date range covering {today}, found {len(fy)}")
     else:

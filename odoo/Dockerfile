@@ -1,4 +1,4 @@
-FROM odoo:19
+FROM docker.io/library/odoo:19
 
 USER root
 # Extra Python packages for our addons go here, e.g.:

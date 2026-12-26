@@ -239,12 +239,81 @@ class TestHotelAccountReports(TransactionCase):
                 self.assertEqual(values["date_at"], self.today)
                 self.assertFalse(values.get("date_from"))
 
+    # --- yearly job: next fiscal year's range ----------------------------------------
+
+    def _fy_ranges(self):
+        return self.env["date.range"].search(
+            [("type_id", "=", self.env.ref("hotel_account_reports.date_range_type_fiscal_year").id)],
+            order="date_start",
+        )
+
+    def test_cron_is_scheduled_yearly(self):
+        cron = self.env.ref("hotel_account_reports.ir_cron_create_next_fiscal_year")
+        self.assertTrue(cron.active)
+        self.assertEqual((cron.interval_number, cron.interval_type), (12, "months"))
+        self.assertEqual(cron.code.strip(), "model._cron_create_next_fiscal_year()")
+        self.assertEqual(cron.model_id.model, "date.range")
+
+    def test_cron_creates_next_fiscal_year_when_missing(self):
+        # Past the template's last range (FY 2030/31): during FY 2030/31 the next one is missing.
+        cases = {
+            "2030-07-08": ["FY 2031/32 (2024 EFY)"],                            # first day of FY 2030/31
+            "2031-07-07": ["FY 2031/32 (2024 EFY)"],                            # last day of FY 2030/31
+            "2031-07-08": ["FY 2031/32 (2024 EFY)", "FY 2032/33 (2025 EFY)"],  # current one missing too
+        }
+        for day, names in cases.items():
+            with self.subTest(day=day):
+                with freeze_time(day):
+                    created = self.env["date.range"]._cron_create_next_fiscal_year()
+                self.assertEqual(created.sorted("date_start").mapped("name"), names)
+                for fy in created:
+                    self.assertEqual((fy.date_start.month, fy.date_start.day), (7, 8))
+                    self.assertEqual(fy.date_end, date(fy.date_start.year + 1, 7, 7))
+                    self.assertFalse(fy.company_id)
+                created.unlink()
+
+    def test_cron_is_idempotent_and_keeps_existing_ranges(self):
+        before = self._fy_ranges()
+        with freeze_time("2026-12-25"):  # FY 2026/27 and 2027/28 exist in the template
+            self.assertFalse(self.env["date.range"]._cron_create_next_fiscal_year())
+        with freeze_time("2030-12-25"):
+            first = self.env["date.range"]._cron_create_next_fiscal_year()
+            second = self.env["date.range"]._cron_create_next_fiscal_year()
+        self.assertEqual(first.mapped("name"), ["FY 2031/32 (2024 EFY)"])
+        self.assertFalse(second)
+        self.assertEqual(self._fy_ranges(), before | first)
+        # The chain stays gap-free and without overlaps.
+        ranges = self._fy_ranges()
+        for previous, current in zip(ranges, ranges[1:]):
+            self.assertEqual((current.date_start - previous.date_end).days, 1)
+
+    def test_cron_respects_a_hand_made_range(self):
+        # An accountant created next year's range by hand (other name, shifted dates): leave it.
+        fy_type = self.env.ref("hotel_account_reports.date_range_type_fiscal_year")
+        manual = self.env["date.range"].create({
+            "name": "Next year (manual)", "type_id": fy_type.id, "company_id": False,
+            "date_start": date(2031, 7, 1), "date_end": date(2032, 6, 30),
+        })
+        with freeze_time("2030-12-25"):
+            self.assertFalse(self.env["date.range"]._cron_create_next_fiscal_year())
+        self.assertTrue(manual.exists())
+
+    def test_cron_runs_as_scheduled(self):
+        # Through the scheduled action's own server action (the code the scheduler runs), as its
+        # user; method_direct_trigger would run it on the cron cursor, outside the test transaction.
+        cron = self.env.ref("hotel_account_reports.ir_cron_create_next_fiscal_year")
+        with freeze_time("2030-12-25"):
+            cron.ir_actions_server_id.with_user(cron.user_id).run()
+        self.assertIn("FY 2031/32 (2024 EFY)", self._fy_ranges().mapped("name"))
+
     def test_fiscal_years_run_8_july_to_7_july(self):
         ranges = self.env["date.range"].search(
             [("type_id", "=", self.env.ref("hotel_account_reports.date_range_type_fiscal_year").id)],
             order="date_start",
         )
-        self.assertEqual(len(ranges), 7)
+        # The template ships FY 2024/25 - FY 2030/31; the yearly job adds later ones.
+        self.assertGreaterEqual(len(ranges), 7)
+        self.assertEqual(ranges[0].name, "FY 2024/25 (2017 EFY)")
         for previous, current in zip(ranges, ranges[1:]):
             self.assertEqual((current.date_start - previous.date_end).days, 1)
         for fy in ranges:

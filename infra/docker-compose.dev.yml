@@ -20,6 +20,9 @@ services:
       retries: 10
 
   odoo:
+    # Built with `podman build -t hotel-saas-odoo:latest odoo/` (see CLAUDE.md);
+    # `up -d --build` also works, but goes through the much slower buildkit path.
+    image: hotel-saas-odoo:latest
     build:
       context: ../odoo
     depends_on:

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Yearly (Odoo 19 crons have no "years" unit): create next fiscal year's date range if it's
+         missing, so the ranges never run out. Idempotent; first run right after install. -->
+    <record id="ir_cron_create_next_fiscal_year" model="ir.cron">
+        <field name="name">Hotel: create next fiscal year date range</field>
+        <field name="model_id" ref="date_range.model_date_range"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_create_next_fiscal_year()</field>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="interval_number">12</field>
+        <field name="interval_type">months</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

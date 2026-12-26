@@ -46,7 +46,13 @@ docs/decisions.md          decision log: add a row for each architectural decisi
 
 Run from the repo root unless noted.
 
-- Start stack: `docker compose -f infra/docker-compose.dev.yml up -d --build`
+- Build the Odoo image (after changes to `odoo/Dockerfile`, `odoo/oca*` or new pip packages):
+  `podman build -t hotel-saas-odoo:latest odoo/`, then start the stack without `--build` (next line).
+  Don't use `up -d --build`: compose builds through buildkit, which keeps its own image store and re-pulls `odoo:19`
+  (20+ minutes); podman reuses its cached base (seconds). Podman stores the tag as `localhost/hotel-saas-odoo:latest`,
+  which compose's `image: hotel-saas-odoo:latest` resolves to. The Dockerfile names its base in full
+  (`docker.io/library/odoo:19`): podman refuses short names in non-interactive shells.
+- Start stack: `docker compose -f infra/docker-compose.dev.yml up -d` (recreates the odoo container when the image changed)
 - Odoo logs: `docker compose -f infra/docker-compose.dev.yml logs odoo --tail 50`
 - Rebuild template after module changes: `docker compose -f infra/docker-compose.dev.yml exec odoo bash /mnt/scripts/create_template.sh --rebuild`
 - Upgrade a module in one tenant: `docker compose -f infra/docker-compose.dev.yml exec odoo odoo -c /etc/odoo/odoo.conf -d grandhotel -u hotel_api --stop-after-init --no-http`
@@ -109,7 +115,7 @@ Run from the repo root unless noted.
   - OCA accounting reports: done. `account_financial_report`, `account_tax_balance`, `mis_builder` (+ `report_xlsx`,
     `date_range`) as pinned submodules; `hotel_account_reports` with MIS P&L and balance sheet on Ethiopian fiscal years;
     six `l10n_et` account types corrected; Owner reads reports read-only, the admin (accountant) has full accounting,
-    staff see nothing (decision 29); General Ledger / Trial Balance open on the current fiscal year (decision 30);
-    all in the build check (79 Odoo tests; reports run in the back office).
+    staff see nothing (decision 29); General Ledger / Trial Balance open on the current fiscal year (decision 30); a yearly job adds next fiscal year's range (decision 28);
+    all in the build check (84 Odoo tests; reports run in the back office).
   - Next: `hotel_reservation` → `hotel_folio` (incl. 10% service charge) → `hotel_audit` → owner dashboard with real KPIs.
   - Open questions: see the bottom of `docs/decisions.md`.
