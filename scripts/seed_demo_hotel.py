@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Seed a tenant with a demo hotel: 1 property, 3 floors, 3 room types, 20 rooms, 2 rate plans,
-and one Front Desk and one Housekeeping user.
+one Front Desk and one Housekeeping user, an out-of-order block and six reservations around the
+business date (arriving today, in house, due out today, future, draft).
 
 Development only. Idempotent: records are found by their codes and numbers, so running
 it twice changes nothing. Never run it on hotel_template (tenants would inherit the data).
@@ -11,7 +12,7 @@ it twice changes nothing. Never run it on hotel_template (tenants would inherit 
 
 import argparse
 import sys
-from datetime import date
+from datetime import date, timedelta
 
 from odoo import api
 from odoo.fields import Command
@@ -34,7 +35,8 @@ ROOMS = [
     (2, "DLX", range(201, 209)),
     (3, "STE", range(301, 305)),
 ]
-OUT_OF_ORDER = {"205": "AC unit under repair"}
+# room number: (reason, nights from today); an out-of-order block, created once
+OUT_OF_ORDER = {"205": ("AC unit under repair", 5)}
 STATES = ["clean", "dirty", "inspected"]
 # code, name, vat_included, valid from, valid to, {room type: (weekday, weekend)}
 RATE_PLANS = [
@@ -48,6 +50,26 @@ RATE_PLANS = [
 STAFF_USERS = [
     ("frontdesk@grandhotel.et", "Front Desk", "Front2026!", "hotel_base.group_hotel_front_desk"),
     ("housekeeping@grandhotel.et", "Housekeeping", "House2026!", "hotel_base.group_hotel_housekeeping"),
+]
+
+
+# Demo reservations around the business date (T), found again by their external reference.
+# ref, guest, registered, arrival (T+n), nights, source, [(room type, room or None)], target status
+GUESTS = {
+    "Abebe Kebede": ("+251911100001", "fayda", "1234 5678 9012"),
+    "Sara Tesfaye": ("+251911100002", None, None),          # registration still missing (shows at check-in)
+    "Daniel Haile": ("+251911100003", "passport", "EP4455667"),
+    "Meron Alemu": ("+251911100004", "kebele", "AA-10-2233"),
+    "Yonas Bekele": ("+251911100005", None, None),
+    "Liya Girma": ("+251911100006", None, None),
+}
+RESERVATIONS = [
+    ("SEED-01", "Abebe Kebede", 0, 2, "phone", [("STD", "101")], "confirmed"),        # arriving today, room ready
+    ("SEED-02", "Sara Tesfaye", 0, 3, "website", [("DLX", None)], "confirmed"),       # arriving today, no room yet
+    ("SEED-03", "Daniel Haile", -2, 4, "corporate", [("DLX", "202")], "checked_in"),  # in house
+    ("SEED-04", "Meron Alemu", -3, 3, "walk_in", [("STE", "301")], "checked_in"),     # due out today
+    ("SEED-05", "Yonas Bekele", 5, 2, "ota", [("STE", None), ("STD", None)], "confirmed"),
+    ("SEED-06", "Liya Girma", 7, 1, "phone", [("STD", None)], "draft"),
 ]
 
 
@@ -95,8 +117,6 @@ def seed(env):
                     "name": name, "sequence": number, "property_id": prop.id,
                     "floor_id": floors[level].id, "room_type_id": room_types[type_code].id,
                     "housekeeping_state": STATES[count % len(STATES)],
-                    "is_out_of_order": name in OUT_OF_ORDER,
-                    "out_of_order_reason": OUT_OF_ORDER.get(name, False),
                 },
             )
             count += 1
@@ -115,8 +135,57 @@ def seed(env):
             },
         )
 
+    seed_out_of_order(env, prop)
+    seed_reservations(env, prop, room_types)
     seed_staff_users(env, company)
     return prop
+
+
+def seed_out_of_order(env, prop):
+    today = prop._business_date()
+    for number, (reason, nights) in OUT_OF_ORDER.items():
+        room = env["hotel.room"].search([("property_id", "=", prop.id), ("name", "=", number)], limit=1)
+        if room and not env["hotel.room.block"].search_count([("room_id", "=", room.id)]):
+            env["hotel.room.block"].create({
+                "room_id": room.id, "reason": reason, "date_from": today, "date_to": today + timedelta(days=nights),
+            })
+
+
+def seed_reservations(env, prop, room_types):
+    today = prop._business_date()
+    rooms = {r.name: r for r in env["hotel.room"].search([("property_id", "=", prop.id)])}
+    plan = env["hotel.rate.plan"].search([("property_id", "=", prop.id), ("code", "=", "BAR")], limit=1)
+    ethiopia = env.ref("base.et")
+    for ref, guest_name, arrival, nights, source, lines, target in RESERVATIONS:
+        if env["hotel.reservation"].search_count([("property_id", "=", prop.id), ("external_ref", "=", ref)]):
+            continue
+        phone, id_type, id_number = GUESTS[guest_name]
+        guest = get_or_create(env["res.partner"], [("name", "=", guest_name), ("phone", "=", phone)], {
+            "name": guest_name, "phone": phone, "hotel_nationality_id": ethiopia.id,
+            "hotel_id_type": id_type or False, "hotel_id_number": id_number or False,
+        })
+        arrival_date = today + timedelta(days=arrival)
+        # A stay due out today is checked in with one more night, then shortened (check-in needs a
+        # night ahead); in-house rooms are made clean first (check-in needs a clean room).
+        departure = arrival_date + timedelta(days=nights)
+        due_out_today = target == "checked_in" and departure <= today
+        reservation = env["hotel.reservation"].create({
+            "property_id": prop.id, "partner_id": guest.id, "rate_plan_id": plan.id, "source": source,
+            "external_ref": ref, "arrival_date": arrival_date,
+            "departure_date": today + timedelta(days=1) if due_out_today else departure,
+            "adults": 1 + len(lines) // 2,
+            "line_ids": [
+                Command.create({"room_type_id": room_types[code].id, **({"room_id": rooms[number].id} if number else {})})
+                for code, number in lines
+            ],
+        })
+        if target in ("confirmed", "checked_in"):
+            reservation.action_confirm()
+        if target == "checked_in":
+            reservation.line_ids.room_id.write({"housekeeping_state": "clean"})
+            reservation.action_check_in()
+            if due_out_today:
+                reservation.write({"departure_date": today})
 
 
 def seed_staff_users(env, company):
@@ -146,14 +215,16 @@ def main():
     config.parse_config(["-c", args.config], setup_logging=True)
     with Registry(args.tenant).cursor() as cr:
         env = api.Environment(cr, api.SUPERUSER_ID, {})
-        installed = env["ir.module.module"].search_count([("name", "=", "hotel_base"), ("state", "=", "installed")])
+        installed = env["ir.module.module"].search_count([("name", "=", "hotel_reservation"), ("state", "=", "installed")])
         if not installed:
-            sys.exit(f"ERROR: hotel_base is not installed in '{args.tenant}'")
+            sys.exit(f"ERROR: hotel_reservation is not installed in '{args.tenant}'")
         prop = seed(env)
         print(
             f"Seeded '{args.tenant}': {prop.name} with {prop.floor_count} floors, "
             f"{prop.room_type_count} room types, {prop.room_count} rooms, {prop.rate_plan_count} rate plans; "
-            f"staff users: {', '.join(login for login, *_ in STAFF_USERS)}"
+            f"staff users: {', '.join(login for login, *_ in STAFF_USERS)}; "
+            f"{env['hotel.reservation'].search_count([('property_id', '=', prop.id)])} reservations, "
+            f"{env['hotel.room.block'].search_count([('property_id', '=', prop.id)])} out-of-order blocks"
         )
 
 

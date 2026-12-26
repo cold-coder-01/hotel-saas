@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hotel_reservation_view_list" model="ir.ui.view">
+        <field name="name">hotel.reservation.list</field>
+        <field name="model">hotel.reservation</field>
+        <field name="arch" type="xml">
+            <list decoration-muted="state in ('cancelled', 'no_show')" decoration-info="state == 'draft'">
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="arrival_date"/>
+                <field name="departure_date"/>
+                <field name="night_count" optional="show"/>
+                <field name="room_names" optional="show"/>
+                <field name="source" optional="show"/>
+                <field name="rate_plan_id" optional="hide"/>
+                <field name="amount_total" sum="Total" optional="show"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="state" widget="badge"
+                       decoration-success="state == 'checked_in'" decoration-info="state == 'confirmed'"
+                       decoration-warning="state == 'no_show'"/>
+                <field name="property_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_reservation_view_form" model="ir.ui.view">
+        <field name="name">hotel.reservation.form</field>
+        <field name="model">hotel.reservation</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_confirm" type="object" string="Confirm" class="btn-primary" invisible="state != 'draft'"/>
+                    <button name="action_check_in" type="object" string="Check In" class="btn-primary" invisible="state != 'confirmed'"/>
+                    <button name="action_check_out" type="object" string="Check Out" class="btn-primary" invisible="state != 'checked_in'"/>
+                    <button name="action_no_show" type="object" string="No-show" invisible="state != 'confirmed'"/>
+                    <button name="action_cancel" type="object" string="Cancel" invisible="state not in ('draft', 'confirmed')"/>
+                    <button name="action_reset_to_draft" type="object" string="Reset to Draft" invisible="state not in ('confirmed', 'cancelled', 'no_show')"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,confirmed,checked_in,checked_out"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="partner_id" readonly="state in ('checked_out', 'cancelled', 'no_show')"/>
+                            <field name="property_id" readonly="line_ids"/>
+                            <field name="rate_plan_id" readonly="state != 'draft'"/>
+                            <field name="source"/>
+                            <field name="agency_partner_id"/>
+                            <field name="external_ref"/>
+                        </group>
+                        <group>
+                            <field name="arrival_date" readonly="state not in ('draft', 'confirmed')"/>
+                            <field name="departure_date" readonly="state not in ('draft', 'confirmed', 'checked_in')"/>
+                            <field name="night_count"/>
+                            <field name="adults"/>
+                            <field name="children"/>
+                            <field name="amount_total"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="cancel_reason" invisible="state != 'cancelled'"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Rooms" name="rooms">
+                            <field name="line_ids" readonly="state not in ('draft', 'confirmed')"
+                                   context="{'default_date_from': arrival_date, 'default_date_to': departure_date}">
+                                <list editable="bottom">
+                                    <field name="property_id" column_invisible="1"/>
+                                    <field name="room_type_id"/>
+                                    <field name="room_id"/>
+                                    <field name="date_from"/>
+                                    <field name="date_to"/>
+                                    <field name="night_count"/>
+                                    <field name="amount"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Nightly Prices" name="nights" invisible="not night_ids">
+                            <field name="night_ids">
+                                <list>
+                                    <field name="date"/>
+                                    <field name="line_id"/>
+                                    <field name="price"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Notes" name="notes">
+                            <field name="notes"/>
+                            <group>
+                                <field name="checked_in_at"/>
+                                <field name="checked_out_at"/>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="hotel_reservation_view_search" model="ir.ui.view">
+        <field name="name">hotel.reservation.search</field>
+        <field name="model">hotel.reservation</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="external_ref"/>
+                <filter name="confirmed" string="Confirmed" domain="[('state', '=', 'confirmed')]"/>
+                <filter name="in_house" string="In House" domain="[('state', '=', 'checked_in')]"/>
+                <filter name="open" string="Open" domain="[('state', 'in', ('draft', 'confirmed', 'checked_in'))]"/>
+                <separator/>
+                <filter name="arrival" string="Arrival" date="arrival_date"/>
+                <group>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="group_source" string="Source" context="{'group_by': 'source'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="hotel_reservation_action" model="ir.actions.act_window">
+        <field name="name">Reservations</field>
+        <field name="res_model">hotel.reservation</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_open': 1}</field>
+    </record>
+</odoo>

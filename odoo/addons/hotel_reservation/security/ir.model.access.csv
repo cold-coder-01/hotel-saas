@@ -1,0 +1,9 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_hotel_room_occupancy_housekeeping,hotel.room.occupancy housekeeping,model_hotel_room_occupancy,hotel_base.group_hotel_housekeeping,1,1,1,1
+access_hotel_room_block_housekeeping,hotel.room.block housekeeping,model_hotel_room_block,hotel_base.group_hotel_housekeeping,1,1,1,1
+access_hotel_room_occupancy_front_desk,hotel.room.occupancy front desk,model_hotel_room_occupancy,hotel_base.group_hotel_front_desk,1,1,1,1
+access_hotel_room_block_front_desk,hotel.room.block front desk,model_hotel_room_block,hotel_base.group_hotel_front_desk,1,1,1,1
+access_hotel_reservation_front_desk,hotel.reservation front desk,model_hotel_reservation,hotel_base.group_hotel_front_desk,1,1,1,0
+access_hotel_reservation_line_front_desk,hotel.reservation.line front desk,model_hotel_reservation_line,hotel_base.group_hotel_front_desk,1,1,1,1
+access_hotel_reservation_night_front_desk,hotel.reservation.night front desk,model_hotel_reservation_night,hotel_base.group_hotel_front_desk,1,0,0,0
+access_hotel_reservation_owner,hotel.reservation owner,model_hotel_reservation,hotel_base.group_hotel_owner,1,1,1,1

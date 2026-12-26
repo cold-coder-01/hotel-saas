@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Out-of-order blocks start and end at midnight: refresh the rooms' out-of-order flag hourly. -->
+    <record id="ir_cron_sync_out_of_order" model="ir.cron">
+        <field name="name">Hotel: refresh rooms' out-of-order status</field>
+        <field name="model_id" ref="hotel_base.model_hotel_room"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_sync_out_of_order()</field>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

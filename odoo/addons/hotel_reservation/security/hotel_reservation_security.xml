@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Housekeeping manages out-of-order blocks, never stays: in hotel.room.occupancy they may only
+         create, change or delete block rows. Front Desk (and so Manager, Owner) may change both. -->
+    <record id="hotel_room_occupancy_housekeeping_rule" model="ir.rule">
+        <field name="name">Room occupancy: Housekeeping changes blocks only</field>
+        <field name="model_id" ref="model_hotel_room_occupancy"/>
+        <field name="groups" eval="[Command.link(ref('hotel_base.group_hotel_housekeeping'))]"/>
+        <field name="domain_force">[('kind', '=', 'block')]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="hotel_room_occupancy_front_desk_rule" model="ir.rule">
+        <field name="name">Room occupancy: Front Desk changes stays and blocks</field>
+        <field name="model_id" ref="model_hotel_room_occupancy"/>
+        <field name="groups" eval="[Command.link(ref('hotel_base.group_hotel_front_desk'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+
+    <!-- Multi-company record rules (global: apply to every user) -->
+    <data noupdate="1">
+        <record id="hotel_reservation_company_rule" model="ir.rule">
+            <field name="name">Reservation: multi-company</field>
+            <field name="model_id" ref="model_hotel_reservation"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        </record>
+        <record id="hotel_reservation_line_company_rule" model="ir.rule">
+            <field name="name">Reservation room: multi-company</field>
+            <field name="model_id" ref="model_hotel_reservation_line"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        </record>
+        <record id="hotel_reservation_night_company_rule" model="ir.rule">
+            <field name="name">Reservation nightly price: multi-company</field>
+            <field name="model_id" ref="model_hotel_reservation_night"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        </record>
+        <record id="hotel_room_occupancy_company_rule" model="ir.rule">
+            <field name="name">Room occupancy: multi-company</field>
+            <field name="model_id" ref="model_hotel_room_occupancy"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        </record>
+        <record id="hotel_room_block_company_rule" model="ir.rule">
+            <field name="name">Out-of-order block: multi-company</field>
+            <field name="model_id" ref="model_hotel_room_block"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        </record>
+    </data>
+</odoo>

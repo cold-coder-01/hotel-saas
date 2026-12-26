@@ -8,8 +8,12 @@ import json
 import logging
 from datetime import date
 
+import psycopg2.errors
+
+from odoo.addons.hotel_reservation.models.exceptions import NoAvailabilityError, RoomUnavailableError
 from odoo.exceptions import AccessError, MissingError, UserError, ValidationError
 from odoo.http import request
+from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
 
 _logger = logging.getLogger(__name__)
 
@@ -48,10 +52,30 @@ def api_route(func):
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
         try:
-            return func(*args, **kwargs)
+            response = func(*args, **kwargs)
+            # Write now, inside the try: a database error (e.g. a room taken by a concurrent request)
+            # must become a JSON error, not surface after the response was built.
+            request.env.flush_all()
+            return response
+        except PG_CONCURRENCY_EXCEPTIONS_TO_RETRY:
+            # Odoo retries the whole request with a fresh snapshot (hotel.room.type._lock_inventory).
+            raise
         except ApiError as exc:
             request.env.cr.rollback()
             return error_response(exc.code, exc.message, exc.status)
+        except RoomUnavailableError as exc:
+            request.env.cr.rollback()
+            return error_response("room_unavailable", _exception_message(exc), 409)
+        except NoAvailabilityError as exc:
+            request.env.cr.rollback()
+            return error_response("no_availability", _exception_message(exc), 409)
+        except psycopg2.errors.ExclusionViolation:
+            request.env.cr.rollback()
+            return error_response("room_unavailable", "The room is already taken for some of these nights.", 409)
+        except psycopg2.IntegrityError as exc:
+            # A database constraint (CHECK, UNIQUE, NOT NULL) the route didn't validate itself.
+            request.env.cr.rollback()
+            return error_response("validation_error", f"Invalid data ({exc.diag.constraint_name or exc.pgcode})", 422)
         except MissingError:
             request.env.cr.rollback()
             return error_response("not_found", "Record not found", 404)

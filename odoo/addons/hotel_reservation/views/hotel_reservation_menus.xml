@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_hotel_reservations" name="Reservations" parent="hotel_base.menu_hotel_root"
+              action="hotel_reservation_action" sequence="5" groups="hotel_base.group_hotel_front_desk"/>
+    <menuitem id="menu_hotel_room_blocks" name="Out of Order" parent="hotel_base.menu_hotel_root"
+              action="hotel_room_block_action" sequence="20"/>
+</odoo>

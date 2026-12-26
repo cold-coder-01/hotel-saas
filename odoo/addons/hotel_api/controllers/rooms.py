@@ -4,7 +4,7 @@ Routes run as the calling user: record rules (multi-company) and the room field
 whitelist of hotel_base apply as they do in the back office.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from odoo import http
@@ -18,7 +18,7 @@ from .common import (
 from .serializers import property_payload, rate_plan_payload, room_payload, room_type_payload
 
 HOUSEKEEPING_STATES = ("dirty", "clean", "inspected")
-ROOM_PATCH_FIELDS = {"housekeeping_state", "is_out_of_order", "out_of_order_reason"}
+ROOM_PATCH_FIELDS = {"housekeeping_state", "is_out_of_order", "out_of_order_reason", "out_of_order_until"}
 REASON_MAX_LENGTH = 200
 ROOM_ORDER = "property_id, floor_id, sequence, name"
 
@@ -51,8 +51,9 @@ class HotelRoomsApi(http.Controller):
 
         Room = request.env["hotel.room"]
         rooms = Room.search(scope + state_filter, order=ROOM_ORDER)
+        occupancy = rooms._occupancy_status()
         return json_response({
-            "rooms": [room_payload(room) for room in rooms],
+            "rooms": [room_payload(room, occupancy[room.id]) for room in rooms],
             "counts": self._status_counts(Room, scope),
         })
 
@@ -113,7 +114,7 @@ class HotelRoomsApi(http.Controller):
         vals = self._room_patch_vals(read_body())
         room = get_visible("hotel.room", room_id)
         room.write(vals)
-        return json_response({"room": room_payload(room)})
+        return json_response({"room": room_payload(room, room._occupancy_status()[room.id])})
 
     @staticmethod
     def _room_patch_vals(body):
@@ -139,4 +140,10 @@ class HotelRoomsApi(http.Controller):
             if len(reason) > REASON_MAX_LENGTH:
                 raise ApiError(400, "bad_request", f"out_of_order_reason is limited to {REASON_MAX_LENGTH} characters")
             vals["out_of_order_reason"] = reason or False
+        if "out_of_order_until" in body:
+            until = body["out_of_order_until"]
+            try:
+                vals["out_of_order_until"] = date.fromisoformat(until) if until is not None else False
+            except (TypeError, ValueError):
+                raise ApiError(400, "bad_request", "out_of_order_until must be a date (YYYY-MM-DD) or null") from None
         return vals

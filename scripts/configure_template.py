@@ -31,7 +31,7 @@ ACCOUNT_TYPES = {
     "3008": "liability_current",  # Federal Income Tax
 }
 MODULES = [
-    "account", "l10n_et", "hotel_base", "hotel_api", "hotel_account_reports",
+    "account", "l10n_et", "hotel_base", "hotel_reservation", "hotel_api", "hotel_account_reports",
     # OCA (odoo/oca-addons), unmodified
     "account_financial_report", "account_tax_balance", "mis_builder", "report_xlsx", "date_range",
 ]
@@ -75,7 +75,7 @@ def finalize(env):
         f"fiscal year ends {company.fiscalyear_last_day}/{company.fiscalyear_last_month}, "
         f"sale tax {company.account_sale_tax_id.name}, purchase tax {company.account_purchase_tax_id.name}, "
         f"{len(ACCOUNT_TYPES)} account types corrected, {len(MODULES)} modules, MIS P&L + balance sheet, "
-        f"ledger/trial balance open on the current fiscal year"
+        f"ledger/trial balance open on the current fiscal year, room exclusion constraint"
     )
 
 
@@ -110,9 +110,33 @@ def check(env, company):
 
     installed = set(env["ir.module.module"].search([("name", "in", MODULES), ("state", "=", "installed")]).mapped("name"))
     expect("modules not installed", sorted(set(MODULES) - installed), [])
+    if "hotel_reservation" in installed:
+        problems += _check_reservations(env)
     if "hotel_account_reports" in installed:
         problems += _check_access(env)
         problems += _check_reports(env, company)
+    return problems
+
+
+def _check_reservations(env):
+    """The double-booking guarantee is in the database: btree_gist, the room exclusion constraint, and
+    the jobs and sequence reservations rely on."""
+    problems = []
+    env.cr.execute("SELECT 1 FROM pg_extension WHERE extname = 'btree_gist'")
+    if not env.cr.fetchone():
+        problems.append("PostgreSQL extension btree_gist is missing")
+    env.cr.execute("""
+        SELECT pg_get_constraintdef(oid) FROM pg_constraint
+         WHERE conrelid = 'hotel_room_occupancy'::regclass AND conname = 'hotel_room_occupancy_room_no_overlap'
+    """)
+    row = env.cr.fetchone()
+    if not row or "EXCLUDE USING gist" not in row[0] or "holds_inventory" not in row[0]:
+        problems.append(f"room exclusion constraint missing or wrong: {row and row[0]}")
+    if not env["ir.sequence"].search_count([("code", "=", "hotel.reservation")]):
+        problems.append("reservation number sequence (hotel.reservation) is missing")
+    cron = env.ref("hotel_reservation.ir_cron_sync_out_of_order", raise_if_not_found=False)
+    if not cron or not cron.active:
+        problems.append("the hourly out-of-order refresh job is missing or inactive")
     return problems
 
 

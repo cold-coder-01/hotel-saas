@@ -29,6 +29,8 @@ Full plan: https://claude.ai/artifact/GCgXqj1oyzwhGgoFnCeY47 (architecture, data
 odoo/addons/hotel_tenant   server-wide tenant gateway (patches odoo.http.db_filter)
 odoo/addons/hotel_api      REST API v1, JSON, errors {"error": {"code", "message"}}; common.py (@api_route), serializers.py
 odoo/addons/hotel_base     properties, floors, room types, rooms, amenities, rate plans; hotel groups
+odoo/addons/hotel_reservation  reservations, lines, nightly prices, out-of-order blocks (shared occupancy table with
+                           the exclusion constraint), availability, check-in/out, guest registration on res.partner
 odoo/addons/hotel_account_reports  MIS P&L + balance sheet, fiscal-year date ranges, OCA wizard defaults (AGPL-3)
 odoo/oca/<repo>            OCA git submodules, UNMODIFIED, pinned in odoo/oca/pins.txt (never edit files here)
 odoo/oca-addons/           symlinks to the OCA modules we use; this folder (not odoo/oca) is on addons_path
@@ -38,7 +40,8 @@ web/                       Next.js 16 app (App Router, TypeScript, Tailwind 4)
   src/lib/hotel-api.ts     typed hotel_api client (server-only), Zod schemas in src/lib/schemas.ts
 infra/docker-compose.dev.yml  Postgres 16, Odoo 19, Redis 7
 scripts/                   create_template.sh (+ configure_template.py: ET company, chart, fiscal year, build check),
-                           provision_tenant.py, seed_demo_hotel.py (dev data), check_oca.sh (OCA pins unmodified)
+                           provision_tenant.py, seed_demo_hotel.py (dev data), check_oca.sh (OCA pins unmodified),
+                           check_double_booking.py (concurrent-booking race test, throwaway database only)
 docs/decisions.md          decision log: add a row for each architectural decision
 ```
 
@@ -60,8 +63,10 @@ Run from the repo root unless noted.
 - Seed dev data (idempotent): `docker compose -f infra/docker-compose.dev.yml exec odoo python3 /mnt/scripts/seed_demo_hotel.py grandhotel`
 - Module tests on a throwaway database built like the template (account + l10n_et, ET, ETB):
   `docker compose -f infra/docker-compose.dev.yml exec -e TEMPLATE_DB=hbtest odoo bash /mnt/scripts/create_template.sh --rebuild`, then
-  `docker compose -f infra/docker-compose.dev.yml exec odoo odoo -c /etc/odoo/odoo.conf -d hbtest -u hotel_base,hotel_api,hotel_account_reports --test-enable --test-tags /hotel_base,/hotel_api,/hotel_account_reports --stop-after-init --http-port=8079`
+  `docker compose -f infra/docker-compose.dev.yml exec odoo odoo -c /etc/odoo/odoo.conf -d hbtest -u hotel_base,hotel_reservation,hotel_api,hotel_account_reports --test-enable --test-tags /hotel_base,/hotel_reservation,/hotel_api,/hotel_account_reports --stop-after-init --http-port=8079`
   (`--test-enable` starts HTTP, so use a free port, not `--no-http`),
+  then the double-booking race test (real concurrent transactions; refuses databases with reservations):
+  `docker compose -f infra/docker-compose.dev.yml exec odoo python3 /mnt/scripts/check_double_booking.py hbtest`,
   then `docker compose -f infra/docker-compose.dev.yml exec db dropdb -U odoo --force hbtest`
 - OCA submodules: fresh clone `git clone --recurse-submodules`, existing clone `git submodule update --init`.
   Before committing anything that touches `odoo/oca*`: `bash scripts/check_oca.sh` (pins match, no local changes).
@@ -117,5 +122,10 @@ Run from the repo root unless noted.
     six `l10n_et` account types corrected; Owner reads reports read-only, the admin (accountant) has full accounting,
     staff see nothing (decision 29); General Ledger / Trial Balance open on the current fiscal year (decision 30); a yearly job adds next fiscal year's range (decision 28);
     all in the build check (84 Odoo tests; reports run in the back office).
-  - Next: `hotel_reservation` → `hotel_folio` (incl. 10% service charge) → `hotel_audit` → owner dashboard with real KPIs.
+  - `hotel_reservation` backend: done. Reservations (draft → confirmed → checked in → checked out; cancel, no-show),
+    room exclusion constraint + room-type lock (decisions 31-32), status only via `_set_state` (33), nightly price
+    snapshot (34), out-of-order as blocks (35), guest registration Front Desk only (37); reservation, availability,
+    tape-chart, guest and room-block API routes; grandhotel seeded with 6 reservations and a block
+    (158 Odoo tests; double-booking race test passes). Next.js screens (tape chart, reservations, front desk): next.
+  - Next: `hotel_folio` (incl. 10% service charge) → `hotel_audit` → owner dashboard with real KPIs.
   - Open questions: see the bottom of `docs/decisions.md`.

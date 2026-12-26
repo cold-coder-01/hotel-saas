@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_partner_view_form_hotel_guest" model="ir.ui.view">
+        <field name="name">res.partner.form.hotel.guest</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Hotel Guest" name="hotel_guest" groups="hotel_base.group_hotel_front_desk">
+                    <group>
+                        <field name="hotel_nationality_id"/>
+                        <field name="hotel_id_type"/>
+                        <field name="hotel_id_number"/>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>
