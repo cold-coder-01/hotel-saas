@@ -201,6 +201,20 @@ class TestReservationsApi(HttpCase):
         self.assertEqual(sorted((l["room"]["number"] if l["room"] else None, l["date_from"]) for l in data["lines"] if l["room_type"]["code"] == "STD"),
                          [("101", day(0)), ("102", day(1))])
 
+    def test_room_options_from_a_later_night(self):
+        # Room 102 is taken on night 0 only; a move from night 1 may use it.
+        self._book(0, 1, [{"room_type_id": self.type_std.id, "room_id": self.room_102.id}])
+        reservation = self._book(0, 3, [{"room_type_id": self.type_std.id, "room_id": self.room_101.id}])
+        path = f"/reservations/{reservation['id']}/room-options"
+        line_id = reservation["lines"][0]["id"]
+
+        def free(params):
+            return {r["number"]: r["free"] for r in self._ok(path, params={"line_id": line_id, **params})["rooms"]}
+
+        self.assertEqual(free({}), {"101": True, "102": False})
+        self.assertEqual(free({"date": day(1)}), {"101": True, "102": True})
+        self._error(path, 400, "bad_request", params={"line_id": line_id, "date": day(3)})
+
     def test_tape_chart(self):
         booked = self._book(0, 2, [{"room_type_id": self.type_std.id, "room_id": self.room_101.id}])
         self._book(1, 1, [{"room_type_id": self.type_dlx.id}])

@@ -11,6 +11,7 @@ import { getReservation } from "@/lib/hotel-api";
 import { OdooError } from "@/lib/odoo";
 import { SOURCE_LABELS, type Reservation } from "@/lib/schemas";
 
+import { MoveRoomButton } from "./move-room";
 import { ReservationActions } from "./reservation-actions";
 
 export const metadata = { title: "Reservation" };
@@ -41,6 +42,7 @@ async function ReservationDetail({ params }: { params: PageProps<"/reservations/
   }
   const r = reservation;
   const roomTypeByLine = new Map(r.lines.map((line) => [line.id, line]));
+  const canMove = r.actions.includes("move_room");
 
   return (
     <div className="space-y-6">
@@ -123,6 +125,7 @@ async function ReservationDetail({ params }: { params: PageProps<"/reservations/
                 <th className="px-4 py-2.5 font-medium">Room</th>
                 <th className="px-4 py-2.5 font-medium">Dates</th>
                 <th className="px-4 py-2.5 text-right font-medium">Amount</th>
+                {canMove ? <th className="px-4 py-2.5"><span className="sr-only">Move</span></th> : null}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -138,6 +141,16 @@ async function ReservationDetail({ params }: { params: PageProps<"/reservations/
                   <td className="px-4 py-2.5 text-right tabular-nums">
                     {r.amount_fixed ? formatMoney(line.amount, r.currency) : "—"}
                   </td>
+                  {canMove ? (
+                    <td className="px-4 py-2.5 text-right">
+                      <MoveRoomButton
+                        reservationId={r.id}
+                        state={r.state}
+                        businessDate={r.business_date}
+                        line={{ id: line.id, roomType: line.room_type.name, room: line.room, dateFrom: line.date_from, dateTo: line.date_to }}
+                      />
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>

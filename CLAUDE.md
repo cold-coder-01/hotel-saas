@@ -76,6 +76,10 @@ Run from the repo root unless noted.
 - `docker` is rootless Podman; `DOCKER_HOST=unix:///run/user/$(id -u)/podman/podman.sock` is set only in
   interactive shells (`~/.bashrc`). Non-interactive shells must export it, or they hit the system Docker daemon.
 - Next.js (in `web/`): `npm run dev`, then `npx tsc --noEmit`, `npm run lint`, `npm run build` before declaring done.
+- Smoke tests (in `web/`, `tests/smoke/`): on a freshly seeded grandhotel, `npm run build`, `npm start`, then `npm run smoke`
+  (or `npm run smoke -- reservations`). Reads `SMOKE_*`, `ODOO_URL`, `ODOO_GATEWAY_KEY` from `.env.local` (see `.env.example`).
+  Signs in as each role, drives the real Server Actions, and fails if a guest ID number appears in any page or action
+  response other than the check-in dialog's. Each run keeps one room tonight (a checked-out test stay): re-seed to reset.
 - Dev tenant: http://grandhotel.localhost:3000, admin `admin@grandhotel.et` / `Grand2026!`;
   seeded staff `frontdesk@grandhotel.et` / `Front2026!` (Front Desk), `housekeeping@grandhotel.et` / `House2026!` (Housekeeping)
 
@@ -133,5 +137,7 @@ Run from the repo root unless noted.
     (rooms × 14 days from the business date, availability per type), reservations list / new / detail; room map shows
     occupancy to every role without guest data; Front Desk lands on /front-desk (decisions 39-41; tsc, lint, build and
     smoke tests as Front Desk and Housekeeping clean).
+  - Room moves, date changes with a price preview, out-of-order planning screen (Manager and up); smoke tests in
+    `web/tests/smoke/` (160 Odoo tests; 98 smoke checks).
   - Next: `hotel_folio` (incl. 10% service charge) → `hotel_audit` → owner dashboard with real KPIs.
   - Open questions: see the bottom of `docs/decisions.md`.

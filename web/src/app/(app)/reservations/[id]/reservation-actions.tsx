@@ -16,6 +16,8 @@ import {
 } from "@/components/ui/dialog";
 import { TEXT_MAX, type ReservationAction, type ReservationState } from "@/lib/schemas";
 
+import { ChangeDatesDialog } from "./change-dates-dialog";
+
 type Props = {
   actions: ReservationAction[];
   businessDate: string;
@@ -38,6 +40,8 @@ const CONFIRM_TEXT: Partial<Record<SimpleAction, { title: string; body: string; 
 /** The buttons Odoo allows right now (`actions` from the API); Odoo re-checks each one. */
 export function ReservationActions({ actions, businessDate, stay }: Props) {
   const [dialog, setDialog] = useState<SimpleAction | null>(null);
+  const [changingDates, setChangingDates] = useState(false);
+  const datesEditable = ["draft", "confirmed", "checked_in"].includes(stay.state);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -69,6 +73,11 @@ export function ReservationActions({ actions, businessDate, stay }: Props) {
         </button>
       ) : null}
       <StayButtons stay={stay} businessDate={businessDate} />
+      {datesEditable ? (
+        <button type="button" onClick={() => setChangingDates(true)} className={secondaryButton}>
+          Change dates
+        </button>
+      ) : null}
       {actions.includes("no_show") && stay.state === "confirmed" ? (
         <button type="button" onClick={() => setDialog("no_show")} className={secondaryButton}>
           No-show
@@ -90,6 +99,19 @@ export function ReservationActions({ actions, businessDate, stay }: Props) {
         <div className="w-full">
           <FormError message={error} />
         </div>
+      ) : null}
+
+      {changingDates ? (
+        <ChangeDatesDialog
+          id={stay.id}
+          name={stay.name}
+          state={stay.state}
+          arrival={stay.arrival}
+          departure={stay.departure}
+          businessDate={businessDate}
+          currency={stay.currency}
+          onClose={() => setChangingDates(false)}
+        />
       ) : null}
 
       {dialog === "cancel" ? (

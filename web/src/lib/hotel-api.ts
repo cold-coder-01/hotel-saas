@@ -13,6 +13,8 @@ import {
   ratePlansResponseSchema,
   reservationResponseSchema,
   reservationsResponseSchema,
+  roomBlockResponseSchema,
+  roomBlocksResponseSchema,
   roomOptionsResponseSchema,
   tapeChartResponseSchema,
   roomResponseSchema,
@@ -26,7 +28,11 @@ import {
   type Reservation,
   type ReservationState,
   type ReservationSummary,
+  type RoomBlock,
+  type RoomBlockInput,
   type RoomOption,
+  type MoveRoomInput,
+  type StayDates,
   type TapeChart,
   type Room,
   type RoomCounts,
@@ -175,8 +181,10 @@ export async function reservationAction(id: number, action: ReservationActionPat
   return (await call(reservationResponseSchema, `/reservations/${id}/${action}`, { method: "POST", body })).reservation;
 }
 
-export async function getRoomOptions(reservationId: number, lineId: number): Promise<RoomOption[]> {
-  return (await call(roomOptionsResponseSchema, `/reservations/${reservationId}/room-options${query({ line_id: lineId })}`)).rooms;
+/** Rooms of the line's type; `free` from the night of `date` on (default: the whole line). */
+export async function getRoomOptions(reservationId: number, lineId: number, date?: string): Promise<RoomOption[]> {
+  const path = `/reservations/${reservationId}/room-options${query({ line_id: lineId, date })}`;
+  return (await call(roomOptionsResponseSchema, path)).rooms;
 }
 
 export async function searchGuests(q: string): Promise<GuestWithRegistration[]> {
@@ -190,4 +198,34 @@ export async function getCountries(): Promise<{ countries: Country[]; defaultId:
 
 export async function getRatePlans(propertyId: number, date?: string): Promise<RatePlan[]> {
   return (await call(ratePlansResponseSchema, `/rate-plans${query({ property_id: propertyId, date })}`)).rate_plans;
+}
+
+/** New stay dates: kept nights keep their confirmed price, added nights get today's rate (hotel_reservation). */
+export async function changeStayDates(id: number, dates: StayDates): Promise<Reservation> {
+  return (await call(reservationResponseSchema, `/reservations/${id}`, { method: "PATCH", body: dates })).reservation;
+}
+
+export async function moveRoom(id: number, move: MoveRoomInput): Promise<Reservation> {
+  return (await call(reservationResponseSchema, `/reservations/${id}/move-room`, { method: "POST", body: move })).reservation;
+}
+
+// --- out-of-order blocks -----------------------------------------------------------------------
+
+/** Blocks of a property that end after `from` (current and future ones when `from` is today). */
+export async function getRoomBlocks(propertyId: number, from?: string): Promise<RoomBlock[]> {
+  return (await call(roomBlocksResponseSchema, `/room-blocks${query({ property_id: propertyId, date_from: from })}`)).blocks;
+}
+
+export async function createRoomBlock(input: RoomBlockInput): Promise<RoomBlock> {
+  const block = (await call(roomBlockResponseSchema, "/room-blocks", { method: "POST", body: input })).block;
+  if (!block) throw new OdooError(502, "bad_response", "Unexpected response from the hotel server");
+  return block;
+}
+
+/** Ending a block on (or before) its first day removes it: then null. */
+export async function updateRoomBlock(
+  id: number,
+  patch: Partial<Pick<RoomBlockInput, "date_from" | "date_to" | "reason">>,
+): Promise<RoomBlock | null> {
+  return (await call(roomBlockResponseSchema, `/room-blocks/${id}`, { method: "PATCH", body: patch })).block;
 }

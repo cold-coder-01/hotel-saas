@@ -111,15 +111,17 @@ class HotelReservationLine(models.Model):
         to_remove.unlink()
         Night.create(to_create)
 
-    def _room_options(self):
+    def _room_options(self, date_from=None):
         """Rooms of the line's type and property, each with whether it is free for the line's nights
-        (no other stay or block holding it). For the check-in and move dialogs."""
+        from `date_from` on (default: all of them), i.e. no other stay or block holds it. For the
+        check-in and move dialogs (a move from a later night only needs the room from that night)."""
         self.ensure_one()
+        date_from = max(date_from or self.date_from, self.date_from)
         rooms = self.env["hotel.room"].search([
             ("property_id", "=", self.property_id.id), ("room_type_id", "=", self.room_type_id.id),
         ])
         taken = self.env["hotel.room.occupancy"].sudo().search([
             ("room_id", "in", rooms.ids), ("holds_inventory", "=", True), ("id", "!=", self.occupancy_id.id),
-            ("date_from", "<", self.date_to), ("date_to", ">", self.date_from),
+            ("date_from", "<", self.date_to), ("date_to", ">", date_from),
         ]).room_id
         return [(room, room not in taken) for room in rooms]

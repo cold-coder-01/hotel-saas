@@ -6,25 +6,31 @@ import { z } from "zod";
 
 import { isIsoDate } from "@/lib/dates";
 import {
+  changeStayDates,
   createReservation,
   getAvailability,
   getCountries,
   getReservation,
   getRoomOptions,
+  moveRoom,
   reservationAction,
   searchGuests,
   type ReservationActionPath,
 } from "@/lib/hotel-api";
 import { OdooError } from "@/lib/odoo";
+import { previewStayDates, type StayDatesPreview } from "@/lib/stay-dates";
 import {
   checkInSchema,
+  moveRoomSchema,
   newReservationSchema,
+  stayDatesSchema,
   TEXT_MAX,
   type AvailabilityResponse,
   type CheckInInput,
   type Country,
   type Guest,
   type IdType,
+  type MoveRoomInput,
   type NewReservation,
   type RoomOption,
 } from "@/lib/schemas";
@@ -218,6 +224,67 @@ export async function checkOutAction(id: number): Promise<Result> {
   if (!idSchema.safeParse(id).success) return { ok: false, error: "Unknown reservation." };
   try {
     await reservationAction(id, "check-out");
+  } catch (error) {
+    return failure(error);
+  }
+  refresh();
+  return { ok: true, data: undefined };
+}
+
+// --- change dates -----------------------------------------------------------------------------
+
+/** What a change of dates will do to the nights and prices (Odoo decides; this previews). */
+export async function previewStayDatesAction(id: number, arrival: string, departure: string): Promise<Result<StayDatesPreview>> {
+  const dates = stayDatesSchema.safeParse({ arrival_date: arrival, departure_date: departure });
+  if (!idSchema.safeParse(id).success) return { ok: false, error: "Unknown reservation." };
+  if (!dates.success) return invalid(dates.error);
+  try {
+    const reservation = await getReservation(id);
+    const availability = await getAvailability({
+      propertyId: reservation.property.id,
+      dateFrom: arrival,
+      dateTo: departure,
+      ratePlanId: reservation.rate_plan.id,
+    });
+    return { ok: true, data: previewStayDates(reservation, arrival, departure, availability.room_types) };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function changeStayDatesAction(id: number, arrival: string, departure: string): Promise<Result> {
+  const dates = stayDatesSchema.safeParse({ arrival_date: arrival, departure_date: departure });
+  if (!idSchema.safeParse(id).success) return { ok: false, error: "Unknown reservation." };
+  if (!dates.success) return invalid(dates.error);
+  try {
+    await changeStayDates(id, dates.data);
+  } catch (error) {
+    return failure(error);
+  }
+  refresh();
+  return { ok: true, data: undefined };
+}
+
+// --- move room --------------------------------------------------------------------------------
+
+/** Rooms of the line's type, free from the night of `date` on. */
+export async function loadMoveOptions(id: number, lineId: number, date: string): Promise<Result<RoomOption[]>> {
+  if (!idSchema.safeParse(id).success || !idSchema.safeParse(lineId).success || !isIsoDate(date)) {
+    return { ok: false, error: "Unknown room line." };
+  }
+  try {
+    return { ok: true, data: await getRoomOptions(id, lineId, date) };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function moveRoomAction(id: number, move: MoveRoomInput): Promise<Result> {
+  const parsed = moveRoomSchema.safeParse(move);
+  if (!idSchema.safeParse(id).success) return { ok: false, error: "Unknown reservation." };
+  if (!parsed.success) return invalid(parsed.error);
+  try {
+    await moveRoom(id, parsed.data);
   } catch (error) {
     return failure(error);
   }

@@ -409,11 +409,14 @@ class HotelReservationsApi(http.Controller):
         _require_front_desk()
         reservation = get_visible("hotel.reservation", reservation_id)
         line = self._own_lines(reservation, [query_int("line_id") or 0])
+        night = query_date("date")
+        if night and not line.date_from <= night < line.date_to:
+            raise _bad("date must be one of the line's nights")
         return json_response({"line_id": line.id, "rooms": [{
             "id": room.id, "number": room.name, "housekeeping_state": room.housekeeping_state,
             "is_out_of_order": room.is_out_of_order, "free": free,
             "floor": {"id": room.floor_id.id, "name": room.floor_id.name} if room.floor_id else None,
-        } for room, free in line._room_options()]})
+        } for room, free in line._room_options(night)]})
 
     # helpers
 

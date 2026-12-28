@@ -296,6 +296,17 @@ export const countriesResponseSchema = z.object({
 export const ratePlansResponseSchema = z.object({ rate_plans: z.array(ratePlanSchema) });
 export const guestsResponseSchema = z.object({ guests: z.array(guestWithRegistrationSchema) });
 
+export const roomBlockSchema = z.object({
+  id,
+  room: z.object({ id, number: z.string() }),
+  date_from: isoDate,
+  date_to: isoDate, // exclusive: the room is back in service on this date
+  reason: z.string(),
+});
+export const roomBlocksResponseSchema = z.object({ blocks: z.array(roomBlockSchema) });
+/** null when the change removed the block (ended on its first day). */
+export const roomBlockResponseSchema = z.object({ block: roomBlockSchema.nullable() });
+
 // --- input (validated again by Server Actions; Odoo re-checks everything) -------------------------
 
 const optionalText = z.string().trim().max(TEXT_MAX).optional();
@@ -340,7 +351,29 @@ export const checkInSchema = z.object({
   }),
 });
 
+export const stayDatesSchema = z
+  .object({ arrival_date: isoDate, departure_date: isoDate })
+  .refine((v) => v.departure_date > v.arrival_date, {
+    message: "Departure must be after arrival (at least one night).",
+    path: ["departure_date"],
+  });
+
+export const moveRoomSchema = z.object({ line_id: id, room_id: id, date: isoDate });
+
+export const roomBlockInputSchema = z
+  .object({
+    room_id: id,
+    date_from: isoDate,
+    date_to: isoDate,
+    reason: z.string().trim().min(1, "Give a reason.").max(TEXT_MAX),
+  })
+  .refine((v) => v.date_to > v.date_from, { message: "The block must cover at least one night.", path: ["date_to"] });
+
 export type HousekeepingState = z.infer<typeof housekeepingStateSchema>;
+export type RoomBlock = z.infer<typeof roomBlockSchema>;
+export type StayDates = z.infer<typeof stayDatesSchema>;
+export type MoveRoomInput = z.infer<typeof moveRoomSchema>;
+export type RoomBlockInput = z.infer<typeof roomBlockInputSchema>;
 export type RoomOccupancy = z.infer<typeof roomOccupancySchema>;
 export type ReservationState = z.infer<typeof reservationStateSchema>;
 export type ReservationSource = z.infer<typeof reservationSourceSchema>;
