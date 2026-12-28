@@ -5,10 +5,12 @@ import { Suspense } from "react";
 import { ChevronLeftIcon } from "@/components/icons";
 import { ListSkeleton } from "@/components/reservations/empty-state";
 import { StateBadge } from "@/components/reservations/state-badge";
+import { FolioPanel } from "@/components/folios/folio-panel";
 import { requireFrontDesk } from "@/lib/auth";
 import { formatDayLong, formatMoney, formatTimestamp, nightsLabel } from "@/lib/dates";
-import { getReservation } from "@/lib/hotel-api";
+import { getPaymentMethods, getReservation, getReservationFolios, getServices } from "@/lib/hotel-api";
 import { OdooError } from "@/lib/odoo";
+import { canManage } from "@/lib/roles";
 import { SOURCE_LABELS, type Reservation } from "@/lib/schemas";
 
 import { MoveRoomButton } from "./move-room";
@@ -16,12 +18,15 @@ import { ReservationActions } from "./reservation-actions";
 
 export const metadata = { title: "Reservation" };
 
-export default function ReservationPage({ params }: PageProps<"/reservations/[id]">) {
+export default function ReservationPage({ params, searchParams }: PageProps<"/reservations/[id]">) {
   return (
     <div className="mx-auto max-w-5xl space-y-4 px-4 py-5 sm:px-6 sm:py-8">
       <Link href="/reservations" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900">
         <ChevronLeftIcon className="h-4 w-4" /> Reservations
       </Link>
+      <Suspense fallback={null}>
+        <DepositNotice searchParams={searchParams} />
+      </Suspense>
       <Suspense fallback={<ListSkeleton rows={4} />}>
         <ReservationDetail params={params} />
       </Suspense>
@@ -184,7 +189,37 @@ async function ReservationDetail({ params }: { params: PageProps<"/reservations/
           </div>
         </section>
       ) : null}
+
+      {r.state !== "draft" ? (
+        <Suspense fallback={<ListSkeleton rows={3} />}>
+          <FolioSection reservationId={r.id} />
+        </Suspense>
+      ) : null}
     </div>
+  );
+}
+
+/** After booking: the reservation was saved but its deposit was refused (see createReservationAction). */
+async function DepositNotice({ searchParams }: { searchParams: PageProps<"/reservations/[id]">["searchParams"] }) {
+  const { deposit } = await searchParams;
+  if (deposit !== "failed") return null;
+  return (
+    <p role="alert" className="rounded-lg bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800">
+      The reservation is booked, but the deposit was not recorded. Take it on the folio below.
+    </p>
+  );
+}
+
+/** Folios load separately: the stay shows while Odoo computes balances. */
+async function FolioSection({ reservationId }: { reservationId: number }) {
+  const { session } = await requireFrontDesk();
+  const [data, paymentMethods, services] = await Promise.all([
+    getReservationFolios(reservationId),
+    getPaymentMethods(),
+    getServices(),
+  ]);
+  return (
+    <FolioPanel data={data} paymentMethods={paymentMethods} services={services} canManage={canManage(session.user.roles ?? [])} />
   );
 }
 

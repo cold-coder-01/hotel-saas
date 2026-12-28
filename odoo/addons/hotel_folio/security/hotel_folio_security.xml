@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Folios are read-only for everyone: hotel staff change them through the folio's methods, which check
+         the hotel role and write as sudo (decision 45). Multi-company rules apply to every user. -->
+    <data noupdate="1">
+        <record id="hotel_folio_company_rule" model="ir.rule">
+            <field name="name">Folio: multi-company</field>
+            <field name="model_id" ref="model_hotel_folio"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        </record>
+        <record id="hotel_folio_line_company_rule" model="ir.rule">
+            <field name="name">Folio charge: multi-company</field>
+            <field name="model_id" ref="model_hotel_folio_line"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        </record>
+    </data>
+</odoo>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_partner_view_form_hotel_city_ledger" model="ir.ui.view">
+        <field name="name">res.partner.form.hotel.city.ledger</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="account.view_partner_property_form"/>
+        <field name="arch" type="xml">
+            <field name="property_account_receivable_id" position="before">
+                <field name="hotel_city_ledger" groups="account.group_account_invoice"
+                       invisible="not is_company"/>
+            </field>
+        </field>
+    </record>
+</odoo>

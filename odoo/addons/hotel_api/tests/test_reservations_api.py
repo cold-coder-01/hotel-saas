@@ -16,9 +16,9 @@ def day(offset):
     return (TODAY + timedelta(days=offset)).isoformat()
 
 
-@tagged("post_install", "-at_install")
-class TestReservationsApi(HttpCase):
-    """Reservation routes called as each role, the way Next.js calls them."""
+class ReservationsApiCase(HttpCase):
+    """A property with rooms and a BAR plan, a registered guest and an API key per role; helpers that call
+    the API the way Next.js does. Shared by the reservation and folio API tests."""
 
     current_today = TODAY
 
@@ -97,6 +97,10 @@ class TestReservationsApi(HttpCase):
         }
         return self._ok("/reservations", status=201, method="POST", body=body)["reservation"]
 
+@tagged("post_install", "-at_install")
+class TestReservationsApi(ReservationsApiCase):
+    """Reservation routes called as each role, the way Next.js calls them."""
+
     # --- availability ------------------------------------------------------------------------
 
     def test_availability_counts_and_prices(self):
@@ -158,6 +162,10 @@ class TestReservationsApi(HttpCase):
         self.assertEqual(next(r for r in rooms if r["number"] == "101")["occupancy"], "departing")
         departures = self._ok("/reservations", params={"property_id": self.property.id, "view": "departures"})
         self.assertEqual([r["id"] for r in departures["reservations"]], [reservation["id"]])
+        # Check-out waits for the folio to be paid (409 with the amount), then invoices it.
+        error = self._error(f"{path}/check-out", 409, "folio_unsettled", method="POST", body={})
+        self.assertEqual(error["balance"], 6000.0)
+        self._ok(f"/folios/{error['folio_id']}/payments", status=201, method="POST", body={"method": "cash", "amount": 6000})
         reservation = self._ok(f"{path}/check-out", method="POST", body={})["reservation"]
         self.assertEqual(reservation["state"], "checked_out")
         self.room_101.invalidate_recordset()

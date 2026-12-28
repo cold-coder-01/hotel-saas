@@ -48,6 +48,9 @@ export const ReservationsIcon = (p: IconProps) => (
 export const TapeChartIcon = (p: IconProps) => (
   <Icon {...p} d="M4 5v14m0-11h7m-7 5h12m-7 5h9M4 19h16" />
 );
+export const FoliosIcon = (p: IconProps) => (
+  <Icon {...p} d="M6 3h9l3 3v15H6zM9 9h6M9 13h6M9 17h3" />
+);
 export const PlusIcon = (p: IconProps) => <Icon {...p} d="M12 5v14M5 12h14" />;
 export const ChevronLeftIcon = (p: IconProps) => <Icon {...p} d="m15 6-6 6 6 6" />;
 export const ChevronRightIcon = (p: IconProps) => <Icon {...p} d="m9 6 6 6-6 6" />;

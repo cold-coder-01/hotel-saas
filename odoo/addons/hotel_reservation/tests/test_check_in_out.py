@@ -75,7 +75,7 @@ class TestCheckInOut(ReservationCase):
         reservation = self.make_reservation(0, 2, [(self.type_std, self.room_101)], confirm=True)
         reservation.action_check_in()
         self.set_today(day(2))
-        reservation.action_check_out()
+        self.check_out(reservation)
         self.assertEqual((reservation.state, self.room_101.housekeeping_state), ("checked_out", "dirty"))
         self.assertEqual((reservation.departure_date, len(reservation.night_ids)), (day(2), 2))
         self.assertTrue(reservation.checked_out_at)
@@ -84,7 +84,7 @@ class TestCheckInOut(ReservationCase):
         reservation = self.make_reservation(0, 4, [(self.type_std, self.room_101)], confirm=True)
         reservation.action_check_in()
         self.set_today(day(1))
-        reservation.action_check_out()
+        self.check_out(reservation)
         self.assertEqual((reservation.departure_date, reservation.line_ids.date_to), (day(1), day(1)))
         self.assertEqual(reservation.night_ids.mapped("date"), [day(0)])
         # The room is free again from tonight.
@@ -94,7 +94,7 @@ class TestCheckInOut(ReservationCase):
     def test_same_day_check_out_keeps_one_night(self):
         reservation = self.make_reservation(0, 3, [(self.type_std, self.room_101)], confirm=True)
         reservation.action_check_in()
-        reservation.action_check_out()
+        self.check_out(reservation)
         self.assertEqual((reservation.departure_date, len(reservation.night_ids)), (day(1), 1))
 
     def test_no_show_only_from_the_arrival_date(self):
@@ -119,5 +119,5 @@ class TestCheckInOut(ReservationCase):
         self.assertEqual(self.room_101.housekeeping_state, "dirty")
         # Checking out ends the stay in the new room.
         self.set_today(day(3))
-        reservation.action_check_out()
+        self.check_out(reservation)
         self.assertEqual(self.room_102.housekeeping_state, "dirty")

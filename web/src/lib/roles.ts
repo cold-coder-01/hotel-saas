@@ -11,7 +11,7 @@ export const ROLE_LABELS: Record<HotelRole, string> = {
   housekeeping: "Housekeeping",
 };
 
-export type NavIcon = "dashboard" | "front_desk" | "reservations" | "tape_chart" | "rooms" | "out_of_order";
+export type NavIcon = "dashboard" | "front_desk" | "reservations" | "tape_chart" | "rooms" | "out_of_order" | "folios";
 export type NavItem = { href: string; label: string; icon: NavIcon };
 
 // Roles that may work with reservations and guests (hotel_api enforces the same in Odoo).
@@ -25,6 +25,7 @@ const NAV: (NavItem & { roles: readonly HotelRole[] | "all" })[] = [
   { href: "/reservations", label: "Reservations", icon: "reservations", roles: FRONT_DESK_ROLES },
   { href: "/rooms", label: "Rooms", icon: "rooms", roles: "all" },
   { href: "/room-blocks", label: "Out of order", icon: "out_of_order", roles: ["owner", "manager"] },
+  { href: "/folios", label: "Master folios", icon: "folios", roles: ["owner", "manager"] },
 ];
 
 export function navFor(roles: readonly HotelRole[]): NavItem[] {

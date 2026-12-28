@@ -31,19 +31,24 @@ odoo/addons/hotel_api      REST API v1, JSON, errors {"error": {"code", "message
 odoo/addons/hotel_base     properties, floors, room types, rooms, amenities, rate plans; hotel groups
 odoo/addons/hotel_reservation  reservations, lines, nightly prices, out-of-order blocks (shared occupancy table with
                            the exclusion constraint), availability, check-in/out, guest registration on res.partner
+odoo/addons/hotel_folio      folios (stay + master), charges, service charge 10% + VAT as account.tax, payments per method
+                           (account.payment), invoice at check-out, room-night posting, city ledger, dashboard KPIs
 odoo/addons/hotel_account_reports  MIS P&L + balance sheet, fiscal-year date ranges, OCA wizard defaults (AGPL-3)
 odoo/oca/<repo>            OCA git submodules, UNMODIFIED, pinned in odoo/oca/pins.txt (never edit files here)
 odoo/oca-addons/           symlinks to the OCA modules we use; this folder (not odoo/oca) is on addons_path
 odoo/config/odoo.conf      dbfilter=^%d$, list_db=False, hotel_gateway_key
 web/                       Next.js 16 app (App Router, TypeScript, Tailwind 4)
   src/app/(app)/           signed-in screens inside the app shell (sidebar; nav items in src/lib/roles.ts):
-                           rooms, front-desk, tape-chart, reservations (list, new, [id]), dashboard
-  src/components/reservations/  check-in / check-out dialogs (the only UI that shows guest ID data)
+                           rooms, front-desk, tape-chart, reservations (list, new, [id] with folios), room-blocks,
+                           folios (master folios), dashboard (KPIs from folio charges)
+  src/components/reservations/  check-in / check-out dialogs (only the check-in dialog shows guest ID data)
+  src/components/folios/   folio panel (charges, payments, transfer/split/void, bill to company), payment form
+  src/app/folios/[id]/invoice  route handler streaming the invoice PDF from Odoo
   src/lib/hotel-api.ts     typed hotel_api client (server-only), Zod schemas in src/lib/schemas.ts
 infra/docker-compose.dev.yml  Postgres 16, Odoo 19, Redis 7
 scripts/                   create_template.sh (+ configure_template.py: ET company, chart, fiscal year, build check),
                            provision_tenant.py, seed_demo_hotel.py (dev data), check_oca.sh (OCA pins unmodified),
-                           check_double_booking.py (concurrent-booking race test, throwaway database only)
+                           check_double_booking.py (concurrent booking and night-posting races, throwaway database only)
 docs/decisions.md          decision log: add a row for each architectural decision
 ```
 
@@ -65,7 +70,7 @@ Run from the repo root unless noted.
 - Seed dev data (idempotent): `docker compose -f infra/docker-compose.dev.yml exec odoo python3 /mnt/scripts/seed_demo_hotel.py grandhotel`
 - Module tests on a throwaway database built like the template (account + l10n_et, ET, ETB):
   `docker compose -f infra/docker-compose.dev.yml exec -e TEMPLATE_DB=hbtest odoo bash /mnt/scripts/create_template.sh --rebuild`, then
-  `docker compose -f infra/docker-compose.dev.yml exec odoo odoo -c /etc/odoo/odoo.conf -d hbtest -u hotel_base,hotel_reservation,hotel_api,hotel_account_reports --test-enable --test-tags /hotel_base,/hotel_reservation,/hotel_api,/hotel_account_reports --stop-after-init --http-port=8079`
+  `docker compose -f infra/docker-compose.dev.yml exec odoo odoo -c /etc/odoo/odoo.conf -d hbtest -u hotel_base,hotel_reservation,hotel_folio,hotel_api,hotel_account_reports --test-enable --test-tags /hotel_base,/hotel_reservation,/hotel_folio,/hotel_api,/hotel_account_reports --stop-after-init --http-port=8079`
   (`--test-enable` starts HTTP, so use a free port, not `--no-http`),
   then the double-booking race test (real concurrent transactions; refuses databases with reservations):
   `docker compose -f infra/docker-compose.dev.yml exec odoo python3 /mnt/scripts/check_double_booking.py hbtest`,
@@ -139,5 +144,11 @@ Run from the repo root unless noted.
     smoke tests as Front Desk and Housekeeping clean).
   - Room moves, date changes with a price preview, out-of-order planning screen (Manager and up); smoke tests in
     `web/tests/smoke/` (160 Odoo tests; 98 smoke checks).
-  - Next: `hotel_folio` (incl. 10% service charge) → `hotel_audit` → owner dashboard with real KPIs.
+  - `hotel_folio`: done. Stay and master folios, charges with service charge 10% + VAT as `account.tax` (inclusive BAR
+    1,265 = 1,000 + 100 + 165), payments per method, deposits, check-out refused while a folio has a balance (city
+    ledger excepted), invoice at check-out, room-night posting job, voids/refunds/master folios Manager only; template
+    rounds taxes per line; folio screens, deposit at booking, pay step at check-out, invoice PDF, master folios page,
+    dashboard KPIs from posted charges (decisions 45-50; 203 Odoo tests; double-booking race test incl. night posting;
+    120 smoke checks).
+  - Next: `hotel_audit` (night audit, business date, month-end accruals) → open questions Q3-Q6 with the accountant.
   - Open questions: see the bottom of `docs/decisions.md`.

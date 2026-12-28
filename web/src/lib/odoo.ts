@@ -29,6 +29,8 @@ export class OdooError extends Error {
     public status: number,
     public code: string,
     message: string,
+    /** Extra fields of hotel_api's error object, e.g. folio_id and balance of 409 folio_unsettled. */
+    public details: Record<string, unknown> = {},
   ) {
     super(message);
   }
@@ -67,14 +69,55 @@ export async function odooFetch<T>(tenant: string, path: string, options: Option
   if (!response.ok) {
     let code = response.status === 401 ? "unauthorized" : "odoo_error";
     let message = response.statusText;
+    let details: Record<string, unknown> = {};
+    try {
+      const data = await response.json();
+      code = data?.error?.code ?? code;
+      message = data?.error?.message ?? message;
+      if (data?.error && typeof data.error === "object") details = data.error;
+    } catch {
+      // Odoo's own 401/404 pages are not JSON
+    }
+    throw new OdooError(response.status, code, message, details);
+  }
+  return (await response.json()) as T;
+}
+
+/** A binary response of hotel_api (invoice PDFs), for route handlers that stream it to the browser. */
+export async function odooFetchBinary(
+  tenant: string,
+  path: string,
+  token: string,
+): Promise<{ body: ArrayBuffer; contentType: string; disposition: string | null }> {
+  const baseUrl = process.env.ODOO_URL;
+  const gatewayKey = process.env.ODOO_GATEWAY_KEY;
+  if (!baseUrl || !gatewayKey) {
+    throw new Error("ODOO_URL and ODOO_GATEWAY_KEY must be set (see web/.env.example)");
+  }
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/hotel/api/v1${path}`, {
+      headers: { "X-Odoo-Database": tenant, "X-Hotel-Gateway-Key": gatewayKey, Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+  } catch {
+    throw new OdooError(503, "odoo_unreachable", "Cannot reach the hotel server");
+  }
+  if (!response.ok) {
+    let code = "odoo_error";
+    let message = response.statusText;
     try {
       const data = await response.json();
       code = data?.error?.code ?? code;
       message = data?.error?.message ?? message;
     } catch {
-      // Odoo's own 401/404 pages are not JSON
+      // not JSON
     }
     throw new OdooError(response.status, code, message);
   }
-  return (await response.json()) as T;
+  return {
+    body: await response.arrayBuffer(),
+    contentType: response.headers.get("Content-Type") ?? "application/octet-stream",
+    disposition: response.headers.get("Content-Disposition"),
+  };
 }

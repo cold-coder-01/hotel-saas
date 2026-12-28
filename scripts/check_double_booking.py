@@ -10,6 +10,7 @@ errors exactly like Odoo retries an HTTP request.
     race 2  two bookings take the LAST room of a type (no room assigned)  -> exactly 1 succeeds
     race 3  six bookings for a type with two rooms                        -> exactly 2 succeed
     race 4  a booking and an out-of-order block for the same room          -> exactly 1 succeeds
+    race 5  two night postings for the same in-house stay (hotel_folio)    -> each night posted once
 
 Afterwards it checks in SQL that no room is taken twice and no type is oversold, then deletes
 everything it created. It writes and commits, so run it on a throwaway database built like the
@@ -115,6 +116,38 @@ def block(room_id, start, nights):
     return attempt
 
 
+def post_nights(reservation_id):
+    def attempt(env):
+        env["hotel.reservation"].browse(reservation_id)._post_room_nights()
+    return attempt
+
+
+def in_house_stay(env, ids, room, nights_before_today):
+    """A stay checked in `nights_before_today` nights ago (its past nights not posted yet)."""
+    today = env["hotel.property"].browse(ids["property"])._business_date()
+    guest = env["res.partner"].browse(ids["guest"])
+    guest.write({"hotel_nationality_id": env.ref("base.et").id, "hotel_id_type": "passport", "hotel_id_number": "DBLCHK-1"})
+    room.housekeeping_state = "clean"
+    reservation = env["hotel.reservation"].create({
+        "property_id": ids["property"], "partner_id": ids["guest"], "rate_plan_id": ids["plan"],
+        "arrival_date": today - timedelta(days=nights_before_today), "departure_date": today + timedelta(days=1),
+        "external_ref": CODE, "line_ids": [(0, 0, {"room_type_id": room.room_type_id.id, "room_id": room.id})],
+    })
+    reservation.action_confirm()
+    reservation.action_check_in()
+    return reservation
+
+
+def verify_postings(env, reservation_id, expected):
+    env.cr.execute("""
+        SELECT count(*), count(DISTINCT reservation_night_id) FROM hotel_folio_line WHERE reservation_id = %s
+    """, [reservation_id])
+    lines, nights = env.cr.fetchone()
+    ok = lines == nights == expected
+    print(f"{'PASS' if ok else 'FAIL'}  postings: {lines} room charges for {nights} nights (expected {expected}, each once)")
+    return ok
+
+
 def verify(env, prop_id):
     """No room twice on a night; no type sold beyond its rooms."""
     env.cr.execute("""
@@ -136,6 +169,12 @@ def verify(env, prop_id):
 
 
 def cleanup(env, prop_id):
+    # Folios and their charges are never deleted through the ORM (hotel_folio); this is test data.
+    env.cr.execute("DELETE FROM hotel_folio_line WHERE property_id = %s", [prop_id])
+    env.cr.execute("UPDATE hotel_reservation SET room_folio_id = NULL WHERE property_id = %s", [prop_id])
+    env.cr.execute("DELETE FROM hotel_folio WHERE property_id = %s", [prop_id])
+    env.cr.execute("UPDATE hotel_reservation SET state = 'cancelled' WHERE property_id = %s AND state IN ('checked_in', 'checked_out')", [prop_id])
+    env.invalidate_all()
     reservations = env["hotel.reservation"].search([("property_id", "=", prop_id)])
     for reservation in reservations.filtered(lambda r: r.state == "confirmed"):
         reservation.action_cancel()
@@ -171,6 +210,8 @@ def main():
         start = prop._business_date() + timedelta(days=30)
         d1, d2, d3 = rooms.ids
         single_id, double_id = single.id, double.id
+        stay = in_house_stay(env, ids, rooms[1], 2) if "hotel.folio" in env else None
+        cr.commit()
 
     results = [
         run_race(args.database, "same room, overlapping nights",
@@ -182,9 +223,13 @@ def main():
         run_race(args.database, "booking and out-of-order block, same room",
                  [booking(ids, double_id, d3, start + timedelta(days=25), 2), block(d3, start + timedelta(days=26), 2)], 1),
     ]
+    if stay:
+        results.append(run_race(args.database, "two night postings, same stay", [post_nights(stay.id)] * 2, 2))
     with registry.cursor() as cr:
         env = api.Environment(cr, api.SUPERUSER_ID, {})
         results.append(verify(env, ids["property"]))
+        if stay:
+            results.append(verify_postings(env, stay.id, 2))
         cleanup(env, ids["property"])
         cr.commit()
     if all(results):

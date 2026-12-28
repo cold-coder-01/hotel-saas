@@ -10,6 +10,7 @@ from datetime import date
 
 import psycopg2.errors
 
+from odoo.addons.hotel_folio.models.exceptions import FolioUnsettledError
 from odoo.addons.hotel_reservation.models.exceptions import NoAvailabilityError, RoomUnavailableError
 from odoo.exceptions import AccessError, MissingError, UserError, ValidationError
 from odoo.http import request
@@ -34,8 +35,8 @@ def json_response(data, status=200):
     return request.make_json_response(data, status=status)
 
 
-def error_response(code, message, status):
-    return json_response({"error": {"code": code, "message": message}}, status=status)
+def error_response(code, message, status, **extra):
+    return json_response({"error": {"code": code, "message": message, **extra}}, status=status)
 
 
 def _exception_message(exc):
@@ -69,6 +70,11 @@ def api_route(func):
         except NoAvailabilityError as exc:
             request.env.cr.rollback()
             return error_response("no_availability", _exception_message(exc), 409)
+        except FolioUnsettledError as exc:
+            # Check-out (or a master invoice) refused: tell the front desk which folio and how much.
+            request.env.cr.rollback()
+            return error_response("folio_unsettled", _exception_message(exc), 409,
+                                  folio_id=exc.folio_id, balance=exc.balance)
         except psycopg2.errors.ExclusionViolation:
             request.env.cr.rollback()
             return error_response("room_unavailable", "The room is already taken for some of these nights.", 409)

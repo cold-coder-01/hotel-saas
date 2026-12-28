@@ -6,7 +6,7 @@ import { EmptyState, ListSkeleton, NoProperty } from "@/components/reservations/
 import { requireFrontDesk } from "@/lib/auth";
 import { currentProperty } from "@/lib/current-property";
 import { addDays, isIsoDate } from "@/lib/dates";
-import { getRatePlans } from "@/lib/hotel-api";
+import { getPaymentMethods, getRatePlans } from "@/lib/hotel-api";
 
 import { BookingForm } from "./booking-form";
 
@@ -31,7 +31,7 @@ async function NewReservation({ searchParams }: { searchParams: PageProps<"/rese
   const params = await searchParams;
   const { property } = await currentProperty(params.property);
   if (!property) return <NoProperty />;
-  const ratePlans = await getRatePlans(property.id);
+  const [ratePlans, paymentMethods] = await Promise.all([getRatePlans(property.id), getPaymentMethods()]);
   if (ratePlans.length === 0) {
     return <EmptyState>No rate plan is set up. Add one in the Odoo back office under Hotel → Configuration.</EmptyState>;
   }
@@ -49,6 +49,7 @@ async function NewReservation({ searchParams }: { searchParams: PageProps<"/rese
       initialArrival={arrival}
       initialDeparture={addDays(arrival, 1)}
       initialRoomType={roomType}
+      paymentMethods={paymentMethods}
       ratePlans={ratePlans.map(({ id, code, name, vat_included }) => ({ id, code, name, vat_included }))}
     />
   );

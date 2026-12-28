@@ -46,7 +46,7 @@ class TestStatusAndHolds(ReservationCase):
         reservation.action_check_in()
         self._check(reservation, "checked_in")
         self.set_today(reservation.departure_date)
-        reservation.action_check_out()
+        self.check_out(reservation)
         self._check(reservation, "checked_out")
 
     def test_reset_to_draft(self):

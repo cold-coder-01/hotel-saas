@@ -2,6 +2,8 @@
 // No server-only imports: client components import the types from here.
 import { z } from "zod";
 
+import { paymentInputSchema } from "@/lib/folio-schemas";
+
 export const HOUSEKEEPING_STATES = ["dirty", "clean", "inspected"] as const;
 export const ROOM_STATUSES = ["inspected", "clean", "dirty", "out_of_order"] as const;
 export const OUT_OF_ORDER_REASON_MAX = 200;
@@ -106,7 +108,7 @@ export const RESERVATION_STATES = ["draft", "confirmed", "checked_in", "checked_
 export const RESERVATION_SOURCES = ["walk_in", "phone", "corporate", "website", "ota"] as const;
 export const ID_TYPES = ["fayda", "kebele", "passport", "driving_licence"] as const;
 export const RESERVATION_ACTIONS = [
-  "confirm", "cancel", "no_show", "check_in", "check_out", "move_room", "reset_to_draft",
+  "confirm", "cancel", "no_show", "check_in", "check_out", "move_room", "reset_to_draft", "take_payment",
 ] as const;
 export const TEXT_MAX = 200;
 export const NOTES_MAX = 2000;
@@ -334,12 +336,15 @@ export const newReservationSchema = z
     external_ref: optionalText,
     notes: z.string().trim().max(NOTES_MAX).optional(),
     confirm: z.boolean(),
+    // A deposit taken at booking (confirmed bookings only): a payment on the stay's folio.
+    deposit: paymentInputSchema.optional(),
   })
   .refine((v) => v.departure_date > v.arrival_date, {
     message: "Departure must be after arrival (at least one night).",
     path: ["departure_date"],
   })
-  .refine((v) => Boolean(v.guest_id) !== Boolean(v.guest), { message: "Choose a guest or enter a new one.", path: ["guest"] });
+  .refine((v) => Boolean(v.guest_id) !== Boolean(v.guest), { message: "Choose a guest or enter a new one.", path: ["guest"] })
+  .refine((v) => !v.deposit || v.confirm, { message: "A deposit needs a confirmed booking.", path: ["deposit"] });
 
 /** Check-in: a room for each line without one, and the guest's registration. */
 export const checkInSchema = z.object({

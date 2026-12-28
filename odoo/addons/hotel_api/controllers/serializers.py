@@ -166,3 +166,89 @@ def block_payload(block):
         "date_to": _date(block.date_to),
         "reason": block.reason,
     }
+
+
+# --- folios (hotel_folio) ---------------------------------------------------------------------------
+# Payments and invoices are read as sudo (staff have no accounting rights); only these fields leave Odoo.
+
+def folio_summary(folio):
+    return {
+        "id": folio.id,
+        "name": folio.name,
+        "kind": folio.kind,
+        "state": folio.state,
+        "reservation": {"id": folio.reservation_id.id, "name": folio.reservation_id.name} if folio.reservation_id else None,
+        "bill_to": {"id": folio.partner_id.id, "name": folio.partner_id.name, "is_company": folio.partner_id.is_company},
+        "city_ledger": folio.city_ledger,
+        "currency": folio.currency_id.name,
+        "subtotal": folio.amount_untaxed,
+        "service_charge": folio.amount_service_charge,
+        "vat": folio.amount_vat,
+        "total": folio.amount_total,
+        "paid": folio.amount_paid,
+        "balance": folio.balance,
+        "invoice": {"name": folio.invoice_name} if folio.state == "invoiced" and folio.invoice_name else None,
+        "note": folio.note or None,
+    }
+
+
+def folio_line_payload(line):
+    return {
+        "id": line.id,
+        "date": _date(line.date),
+        "kind": line.kind,
+        "description": line.name,
+        "product_id": line.product_id.id,
+        "reservation": {"id": line.reservation_id.id, "name": line.reservation_id.name} if line.reservation_id else None,
+        "quantity": line.quantity,
+        "price_unit": line.price_unit,
+        "subtotal": line.price_subtotal,
+        "service_charge": line.amount_service_charge,
+        "vat": line.amount_vat,
+        "total": line.price_total,
+        "voided": line.voided,
+        "void_reason": line.void_reason or None,
+        "transferred_from": line.transferred_from_id.name or None,
+        "invoiced": line.invoiced,
+    }
+
+
+def folio_payment_payload(payment):
+    journal = payment.journal_id
+    return {
+        "id": payment.id,
+        "date": _date(payment.date),
+        "kind": "payment" if payment.payment_type == "inbound" else "refund",
+        "method": journal.hotel_payment_method or None,
+        "method_name": journal.name,
+        "amount": payment.amount,
+        "reference": payment.payment_reference or None,
+        "number": payment.name or None,
+    }
+
+
+def folio_payload(folio, balance_due=None):
+    """The folio with its charges and payments. `balance_due`: what a check-out today would leave to
+    pay (balance plus the nights not posted yet); the balance when not given."""
+    payments = folio.sudo()._payments()
+    return {
+        **folio_summary(folio),
+        "balance_due": folio.currency_id.round(balance_due) if balance_due is not None else folio.balance,
+        "lines": [folio_line_payload(line) for line in folio.line_ids.sorted(lambda l: (l.date, l.id))],
+        "payments": [folio_payment_payload(payment) for payment in payments],
+    }
+
+
+def pending_charge_payload(charge):
+    night = charge["night"]
+    line = night.line_id
+    return {
+        "date": _date(night.date),
+        "room": line.room_id.name or None,
+        "room_type": line.room_type_id.name,
+        "folio_id": charge["folio"].id,
+        "subtotal": charge["price_subtotal"],
+        "service_charge": charge["amount_service_charge"],
+        "vat": charge["amount_vat"],
+        "total": charge["price_total"],
+    }

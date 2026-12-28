@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Seed a tenant with a demo hotel: 1 property, 3 floors, 3 room types, 20 rooms, 2 rate plans,
-one Front Desk and one Housekeeping user, an out-of-order block and six reservations around the
-business date (arriving today, in house, due out today, future, draft).
+one Front Desk and one Housekeeping user, an out-of-order block, six reservations around the
+business date (arriving today, in house, due out today, future, draft) and, with hotel_folio, their folios
+(a city-ledger company billed for the corporate stay's nights, a restaurant charge, deposits, posted nights).
 
 Development only. Idempotent: records are found by their codes and numbers, so running
 it twice changes nothing. Never run it on hotel_template (tenants would inherit the data).
@@ -137,6 +138,8 @@ def seed(env):
 
     seed_out_of_order(env, prop)
     seed_reservations(env, prop, room_types)
+    if "hotel.folio" in env:
+        seed_folios(env, prop)
     seed_staff_users(env, company)
     return prop
 
@@ -187,6 +190,39 @@ def seed_reservations(env, prop, room_types):
             if due_out_today:
                 reservation.write({"departure_date": today})
 
+
+# hotel_folio: the corporate stay bills its room nights to a city-ledger company, the guest pays extras;
+# deposits on a confirmed and an in-house stay. Created once (found again by partner, product, memo).
+CITY_LEDGER_COMPANY = "Abyssinia Travel PLC"
+FOLIO_SEED = {
+    "SEED-01": {"deposit": ("telebirr", 2000.0, "TB-SEED-01")},
+    "SEED-03": {"bill_rooms_to_company": True, "charges": [("restaurant", 850.0, 1, "Dinner")],
+                "deposit": ("cash", 500.0, None)},
+}
+
+
+def seed_folios(env, prop):
+    company_partner = get_or_create(env["res.partner"], [("name", "=", CITY_LEDGER_COMPANY), ("is_company", "=", True)],
+                                    {"name": CITY_LEDGER_COMPANY, "is_company": True, "phone": "+251115500000"})
+    if not company_partner.hotel_city_ledger:
+        company_partner.hotel_city_ledger = True
+    services = {p.hotel_service_type: p for p in env["product.product"].search([("hotel_service_type", "!=", False)])}
+    reservations = env["hotel.reservation"].search([("property_id", "=", prop.id), ("external_ref", "in", list(FOLIO_SEED))])
+    for reservation in reservations:
+        spec = FOLIO_SEED[reservation.external_ref]
+        guest_folio = reservation.folio_ids.filtered(lambda f: f.partner_id == reservation.partner_id)[:1]
+        if spec.get("bill_rooms_to_company"):
+            company_folio = reservation.folio_ids.filtered(lambda f: f.partner_id == company_partner)[:1]
+            if not company_folio:
+                company_folio = env["hotel.folio"]._hotel_create(company_partner, reservation=reservation)
+                reservation.action_route_room_charges(company_folio)
+        for service, price, quantity, description in spec.get("charges", []):
+            if not guest_folio.line_ids.filtered(lambda l, d=description: l.name == d):
+                guest_folio.action_add_charge(services[service], price, quantity, description)
+        if spec.get("deposit") and not guest_folio.sudo()._payments():
+            guest_folio.action_register_payment(*spec["deposit"])
+    # Last nights of in-house guests (the hourly job would do the same).
+    env["hotel.reservation"].search([("property_id", "=", prop.id), ("state", "=", "checked_in")])._post_room_nights()
 
 def seed_staff_users(env, company):
     users = env["res.users"].with_context(active_test=False, no_reset_password=True)

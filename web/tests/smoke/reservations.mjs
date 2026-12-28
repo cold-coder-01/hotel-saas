@@ -1,5 +1,6 @@
 // Reservations against a seeded tenant (scripts/seed_demo_hotel.py):
-//   Front Desk: front desk tabs, tape chart, list, detail; book -> check in -> move room -> check out;
+//   Front Desk: front desk tabs, tape chart, list, detail; book with a deposit -> check in -> move room -> minibar
+//               charge -> part payment -> check-out refused -> pay the rest -> check out -> invoice PDF;
 //               a future booking: assign a room, change dates both ways (repricing rule), move from a later night.
 //   Owner:      out-of-order planning screen (create, edit, conflict with a booking, delete).
 //   Housekeeping: occupancy on /rooms without guest data; reservation and planning screens and actions refused.
@@ -60,6 +61,7 @@ export async function run(t) {
     t.check("/reservations/new has no ID fields", !pageError(form) && !/ID number|id-number|id_type/.test(form));
     const blocksPage = (await t.page("/room-blocks", cookie)).html;
     t.check("/room-blocks sends Front Desk to /front-desk", streamedRedirect(blocksPage).includes("/front-desk"));
+    t.check("/folios (master folios) sends Front Desk to /front-desk", streamedRedirect((await t.page("/folios", cookie)).html).includes("/front-desk"));
 
     const guests = await t.action(cookie, "/reservations/new", "findGuests", [inHouse[0].guest.name.slice(0, 5)]);
     t.check("findGuests returns contact data only", guests.value?.ok === true && guests.value.data.length > 0 &&
@@ -74,15 +76,25 @@ export async function run(t) {
       property_id: property.id, adults: 1, children: 0, rate_plan_id: plan.id, source: "walk_in",
       rooms: [{ room_type_id: type.id, quantity: 1 }], external_ref: "SMOKE", notes: "", confirm: true, ...args,
     }]);
+    const deposit = 500;
     const created = await book({
       arrival_date: today, departure_date: addDays(today, 1),
       guest: { name: "Smoke Test Guest", phone: "+251900000099", email: "" },
+      deposit: { method: "telebirr", amount: deposit, reference: "SMOKE-TB-1" },
     });
     const stayId = Number(created.redirect?.match(/\/reservations\/(\d+)/)?.[1]);
     if (!t.check("createReservationAction books and opens the reservation", Boolean(stayId), created.redirect ?? created.text.slice(0, 200))) return;
+    t.check("the deposit was taken (no failure notice)", !created.redirect.includes("deposit=failed"), created.redirect);
     const stay = await reservation(stayId);
     t.check("Odoo: confirmed at tonight's price", stay.state === "confirmed" && stay.amount_total === type.total_price,
       `${stay.state} ${stay.amount_total} vs ${type.total_price}`);
+    const folios = async () => (await api(`/reservations/${stayId}/folios`)).data;
+    const booked = await folios();
+    t.check("Odoo: a folio billed to the guest, deposit by Telebirr, tonight not posted yet",
+      booked.folios.length === 1 && booked.folios[0].bill_to.name === "Smoke Test Guest" && booked.folios[0].paid === deposit &&
+        booked.folios[0].payments[0]?.method === "telebirr" && booked.pending_nights.length === 1,
+      JSON.stringify(booked.folios[0]?.payments));
+    const folioId = booked.folios[0]?.id;
     const zeroNights = await book({ arrival_date: today, departure_date: today, guest: { name: "X Y" } });
     t.check("a zero-night stay is refused", zeroNights.value?.ok === false && /night/.test(zeroNights.value.error));
 
@@ -125,9 +137,42 @@ export async function run(t) {
           rooms.find((r) => r.id === ready[0].id).housekeeping_state === "dirty");
     }
 
+    // Folio: a minibar charge, a part payment, check-out refused until the rest is paid.
+    const detailHtml = (await t.page(`/reservations/${stayId}`, cookie)).html;
+    t.check("detail page shows the folio with its deposit", detailHtml.includes("Folios") && detailHtml.includes("SMOKE-TB-1") &&
+      detailHtml.includes("not yet posted"), pageError(detailHtml));
+    const loaded = await t.action(cookie, `/reservations/${stayId}`, "loadFolios", [stayId]);
+    const minibar = loaded.value?.data?.services.find((s) => s.type === "minibar");
+    t.check("loadFolios: folios, payment methods and services", loaded.value?.ok === true && Boolean(minibar) &&
+      loaded.value.data.paymentMethods.map((m) => m.code).join() === "cash,telebirr,cbe_birr,card,bank_transfer", loaded.value?.error);
+    const charge = await t.action(cookie, `/reservations/${stayId}`, "addChargeAction", [folioId, { product_id: minibar?.id, price_unit: 200, quantity: 1 }]);
+    const charged = (await folios()).folios[0];
+    t.check("addChargeAction: minibar 200 + 10% service charge + 15% VAT = 253", charge.value?.ok === true &&
+      charged.lines.some((l) => l.kind === "service" && l.total === 253), charge.value?.error);
+    const noReference = await t.action(cookie, `/reservations/${stayId}`, "takePaymentAction", [folioId, { method: "card", amount: 100 }]);
+    t.check("a card payment needs a reference", noReference.value?.ok === false && /reference/i.test(noReference.value.error));
+    const part = await t.action(cookie, `/reservations/${stayId}`, "takePaymentAction", [folioId, { method: "cash", amount: 100 }]);
+    t.check("takePaymentAction: part payment in cash", part.value?.ok === true, part.value?.error);
+    const voidByDesk = await t.action(cookie, `/reservations/${stayId}`, "voidAction", [charged.lines[0]?.id ?? 1, "Smoke"]);
+    t.check("voidAction refused for Front Desk", voidByDesk.value?.ok === false && /manager/i.test(voidByDesk.value.error));
+    const due = (await folios()).folios[0].balance_due;
+    t.check("balance due = tonight + minibar - deposit - part payment",
+      Math.abs(due - (type.total_price + 253 - deposit - 100)) < 0.01, `${due}`);
+    const refused = await t.action(cookie, "/front-desk", "checkOutAction", [stayId]);
+    t.check("check-out refused while the folio has a balance", refused.value?.ok === false &&
+      refused.value.error.includes(due.toLocaleString("en-US", { minimumFractionDigits: 2 })), refused.value?.error);
+    t.check("Odoo: still checked in", (await reservation(stayId)).state === "checked_in");
+    const rest = await t.action(cookie, "/front-desk", "takePaymentAction", [folioId, { method: "cbe_birr", amount: due, reference: "SMOKE-CBE-1" }]);
+    t.check("takePaymentAction: the rest by CBE Birr", rest.value?.ok === true, rest.value?.error);
+
     const checkOut = await t.action(cookie, "/front-desk", "checkOutAction", [stayId]);
     t.check("checkOutAction", checkOut.value?.ok === true, checkOut.value?.error);
     t.check("Odoo: checked out", (await reservation(stayId)).state === "checked_out");
+    const settled = (await folios()).folios[0];
+    t.check("Odoo: folio invoiced, nothing left to pay", settled.state === "invoiced" && Boolean(settled.invoice?.name) &&
+      settled.balance === 0 && settled.lines.filter((l) => l.kind === "room").length === 1, JSON.stringify(settled.invoice));
+    const pdf = await t.page(`/folios/${folioId}/invoice`, cookie);
+    t.check("invoice PDF streams through Next.js", pdf.status === 200 && pdf.html.startsWith("%PDF"), `${pdf.status} ${pdf.html.slice(0, 40)}`);
     const twice = await t.action(cookie, "/front-desk", "checkOutAction", [stayId]);
     t.check("a second check-out is refused with Odoo's message", twice.value?.ok === false && Boolean(twice.value.error));
 
@@ -200,7 +245,7 @@ export async function run(t) {
       tiles.map((tile) => `${tile.number}:${tile.occupancy}`).join(" "));
     t.check("/rooms shows Housekeeping no guest names or reservation numbers",
       !seeded.some((r) => roomsHtml.includes(r.guest.name)) && !roomsHtml.includes("RES/") && !roomsHtml.includes("Smoke Test Guest"));
-    for (const path of ["/front-desk", "/tape-chart", "/reservations", "/reservations/new", `/reservations/${inHouse[0].id}`, "/room-blocks"]) {
+    for (const path of ["/front-desk", "/tape-chart", "/reservations", "/reservations/new", `/reservations/${inHouse[0].id}`, "/room-blocks", "/folios"]) {
       const html = (await t.page(path, hk.cookie)).html;
       t.check(`${path} sends Housekeeping to /rooms`, streamedRedirect(html).includes("/rooms") && !seeded.some((r) => html.includes(r.guest.name)));
     }
@@ -211,6 +256,9 @@ export async function run(t) {
       ["changeStayDatesAction", "/front-desk", [inHouse[0].id, inHouse[0].arrival_date, addDays(inHouse[0].departure_date, 1)]],
       ["moveRoomAction", "/front-desk", [inHouse[0].id, { line_id: 1, room_id: 1, date: today }]],
       ["createRoomBlockAction", "/rooms", [{ room_id: 1, date_from: addDays(today, 90), date_to: addDays(today, 91), reason: "x" }]],
+      ["loadFolios", "/front-desk", [inHouse[0].id]],
+      ["takePaymentAction", "/front-desk", [1, { method: "cash", amount: 1 }]],
+      ["addChargeAction", "/front-desk", [1, { product_id: 1, price_unit: 1, quantity: 1 }]],
     ];
     for (const [actionName, path, args] of refusals) {
       const res = await t.action(hk.cookie, path, actionName, args);

@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_hotel_folio_front_desk,hotel.folio front desk,model_hotel_folio,hotel_base.group_hotel_front_desk,1,0,0,0
+access_hotel_folio_line_front_desk,hotel.folio.line front desk,model_hotel_folio_line,hotel_base.group_hotel_front_desk,1,0,0,0
+access_hotel_folio_accountant,hotel.folio accountant,model_hotel_folio,account.group_account_invoice,1,0,0,0
+access_hotel_folio_line_accountant,hotel.folio.line accountant,model_hotel_folio_line,account.group_account_invoice,1,0,0,0

@@ -31,7 +31,7 @@ ACCOUNT_TYPES = {
     "3008": "liability_current",  # Federal Income Tax
 }
 MODULES = [
-    "account", "l10n_et", "hotel_base", "hotel_reservation", "hotel_api", "hotel_account_reports",
+    "account", "l10n_et", "hotel_base", "hotel_reservation", "hotel_folio", "hotel_api", "hotel_account_reports",
     # OCA (odoo/oca-addons), unmodified
     "account_financial_report", "account_tax_balance", "mis_builder", "report_xlsx", "date_range",
 ]
@@ -58,7 +58,11 @@ def finalize(env):
         if account and account.account_type != account_type:
             account.account_type = account_type
     day, month = FISCAL_YEAR_END
-    company.write({"fiscalyear_last_day": day, "fiscalyear_last_month": month})
+    # Round taxes per line: receipts, folios and invoices then agree line by line (decision 46).
+    company.write({"fiscalyear_last_day": day, "fiscalyear_last_month": month,
+                   "tax_calculation_rounding_method": "round_per_line"})
+    if hasattr(company, "_hotel_folio_setup"):
+        company._hotel_folio_setup()  # idempotent; also run by hotel_folio's install hook
     # The template admin is the hotel's accountant: full accounting features (journal entries, OCA and MIS
     # reports). The Invoicing groups alone don't show those menus in Community.
     admin = env.ref("base.user_admin")
@@ -75,7 +79,8 @@ def finalize(env):
         f"fiscal year ends {company.fiscalyear_last_day}/{company.fiscalyear_last_month}, "
         f"sale tax {company.account_sale_tax_id.name}, purchase tax {company.account_purchase_tax_id.name}, "
         f"{len(ACCOUNT_TYPES)} account types corrected, {len(MODULES)} modules, MIS P&L + balance sheet, "
-        f"ledger/trial balance open on the current fiscal year, room exclusion constraint"
+        f"ledger/trial balance open on the current fiscal year, room exclusion constraint, "
+        f"folio taxes (service charge 10% + VAT), 5 payment journals, rounding per line"
     )
 
 
@@ -98,6 +103,7 @@ def check(env, company):
     expect("currency", company.currency_id.name, "ETB")
     expect("fiscal year last day", company.fiscalyear_last_day, FISCAL_YEAR_END[0])
     expect("fiscal year last month", company.fiscalyear_last_month, FISCAL_YEAR_END[1])
+    expect("tax rounding", company.tax_calculation_rounding_method, "round_per_line")
     for label, tax, use in [("sale tax", company.account_sale_tax_id, "sale"),
                             ("purchase tax", company.account_purchase_tax_id, "purchase")]:
         expect(f"default {label} rate", (tax.amount, tax.amount_type), (VAT_RATE, "percent"))
@@ -112,6 +118,8 @@ def check(env, company):
     expect("modules not installed", sorted(set(MODULES) - installed), [])
     if "hotel_reservation" in installed:
         problems += _check_reservations(env)
+    if "hotel_folio" in installed:
+        problems += _check_folios(env, company)
     if "hotel_account_reports" in installed:
         problems += _check_access(env)
         problems += _check_reports(env, company)
@@ -137,6 +145,59 @@ def _check_reservations(env):
     cron = env.ref("hotel_reservation.ir_cron_sync_out_of_order", raise_if_not_found=False)
     if not cron or not cron.active:
         problems.append("the hourly out-of-order refresh job is missing or inactive")
+    return problems
+
+
+def _check_folios(env, company):
+    """Folio accounting: service charge 10% computed first and part of VAT's base, VAT-inclusive copies,
+    the hotel accounts, one journal per payment method posting straight to its own account, the service
+    products, and the tax maths of the confirmed example (1,000 + 100 + 165 = 1,265)."""
+    problems = []
+
+    def expect(label, actual, expected):
+        if actual != expected:
+            problems.append(f"{label}: expected {expected!r}, got {actual!r}")
+
+    accounts = {}
+    for code, account_type in [("110100", "income"), ("110200", "income"), ("110300", "income"),
+                               ("305500", "liability_current"), ("221600", "asset_receivable")]:
+        account = env["account.account"].search([("code", "=", code), ("company_ids", "in", company.id)], limit=1)
+        accounts[code] = account
+        expect(f"account {code} type", account.account_type, account_type)
+    expect("city ledger account", company.hotel_city_ledger_account_id, accounts["221600"])
+    expect("room revenue account", company.hotel_room_income_account_id, accounts["110100"])
+    vat, vat_incl = company.account_sale_tax_id, company.hotel_vat_incl_tax_id
+    expect("VAT (incl.)", (vat_incl.amount, vat_incl.price_include, vat_incl.tax_group_id),
+           (vat.amount, True, vat.tax_group_id))
+    for tax, included in ((company.hotel_service_charge_tax_id, False), (company.hotel_service_charge_incl_tax_id, True)):
+        label = f"service charge tax {tax.name or '(missing)'}"
+        expect(f"{label} rate", (tax.amount, tax.amount_type, tax.type_tax_use), (10.0, "percent", "sale"))
+        expect(f"{label} included", tax.price_include, included)
+        expect(f"{label} in VAT's base", tax.include_base_amount, True)
+        expect(f"{label} before VAT", tax.sequence < vat.sequence, True)
+        tax_accounts = tax.repartition_line_ids.filtered(lambda line: line.repartition_type == "tax").account_id
+        expect(f"{label} account", tax_accounts, accounts["305500"])
+    for taxes, price in [(company.hotel_service_charge_tax_id | vat, 1000.0),
+                         (company.hotel_service_charge_incl_tax_id | vat_incl, 1265.0)]:
+        result = taxes.compute_all(price, currency=company.currency_id, rounding_method="round_per_line")
+        expect(f"taxes on {price}", (result["total_excluded"], result["total_included"]), (1000.0, 1265.0))
+
+    journals = env["account.journal"].search([("company_id", "=", company.id), ("hotel_payment_method", "!=", False)])
+    expect("payment journals", sorted(journals.mapped("hotel_payment_method")),
+           sorted(["cash", "telebirr", "cbe_birr", "card", "bank_transfer"]))
+    for journal in journals:
+        lines = journal.inbound_payment_method_line_ids | journal.outbound_payment_method_line_ids
+        if not lines or any(line.payment_account_id != journal.default_account_id for line in lines):
+            problems.append(f"journal {journal.name}: payments must post to its own account")
+    products = env["product.product"].search([("company_id", "=", company.id), ("hotel_service_type", "!=", False)])
+    expect("service products", sorted(products.mapped("hotel_service_type")), ["laundry", "minibar", "restaurant"])
+    expect("service charge on laundry",
+           products.filtered(lambda p: p.hotel_service_type == "laundry").hotel_service_charge, False)
+    if not env["ir.sequence"].search_count([("code", "=", "hotel.folio")]):
+        problems.append("folio number sequence (hotel.folio) is missing")
+    cron = env.ref("hotel_folio.ir_cron_post_room_nights", raise_if_not_found=False)
+    if not cron or not cron.active:
+        problems.append("the room-night posting job is missing or inactive")
     return problems
 
 

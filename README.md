@@ -4,7 +4,7 @@ Multi-tenant hotel management system: **Odoo 19 Community** (engine, accounting)
 Every hotel gets its own PostgreSQL database, cloned from `hotel_template`; the subdomain picks the database.
 
 ```
-odoo/      Odoo image, config and our addons (hotel_tenant, hotel_api, hotel_base, hotel_reservation, hotel_account_reports)
+odoo/      Odoo image, config and our addons (hotel_tenant, hotel_api, hotel_base, hotel_reservation, hotel_folio, hotel_account_reports)
 odoo/oca/  OCA repositories as git submodules (unmodified, pinned in odoo/oca/pins.txt)
 web/       Next.js app (tenant from subdomain, login, rooms, front desk, tape chart, reservations, dashboard)
 infra/     docker compose files

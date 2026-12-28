@@ -27,7 +27,16 @@ export async function run(t) {
   t.check("/rooms shows floors", ["Floor 1", "Floor 2", "Floor 3"].every((f) => html.includes(f)));
   t.check("/rooms shows 205 out of order", tiles.some((tile) => tile.number === "205" && tile.status === "Out of order"));
   t.check("sidebar shows every screen to the owner",
-    ["/dashboard", "/front-desk", "/tape-chart", "/reservations", "/rooms", "/room-blocks"].every((href) => html.includes(`href="${href}"`)));
+    ["/dashboard", "/front-desk", "/tape-chart", "/reservations", "/rooms", "/room-blocks", "/folios"].every((href) => html.includes(`href="${href}"`)));
+
+  const dashboard = (await t.page("/dashboard", cookie)).html;
+  t.check("/dashboard shows last night and month to date from folios", !pageError(dashboard) &&
+    ["Last night", "Month to date", "Occupancy", "ADR", "RevPAR"].every((s) => dashboard.includes(s)), pageError(dashboard));
+  const kpis = await t.odoo(`/dashboard?property_id=${property.id}`, { token });
+  t.check("GET /dashboard: in-house guests' last nights are posted", kpis.status === 200 && kpis.data.last_night.rooms_sold > 0 &&
+    kpis.data.last_night.room_revenue > 0, JSON.stringify(kpis.data?.last_night));
+  const masters = (await t.page("/folios", cookie)).html;
+  t.check("/folios lists master folios for the owner", !pageError(masters) && masters.includes("New master folio"), pageError(masters));
 
   const dirty = roomTiles((await t.page("/rooms?status=dirty", cookie)).html);
   t.check("?status=dirty filters", dirty.length === all.data.counts.dirty && dirty.every((tile) => tile.status === "Dirty"),

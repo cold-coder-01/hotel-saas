@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 import {
   DashboardIcon,
+  FoliosIcon,
   FrontDeskIcon,
   OutOfOrderIcon,
   ReservationsIcon,
@@ -20,6 +21,7 @@ const ICONS: Record<NavIcon, typeof RoomsIcon> = {
   tape_chart: TapeChartIcon,
   rooms: RoomsIcon,
   out_of_order: OutOfOrderIcon,
+  folios: FoliosIcon,
 };
 
 export function NavLinks({ items }: { items: NavItem[] }) {

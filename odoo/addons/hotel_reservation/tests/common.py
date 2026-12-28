@@ -58,6 +58,16 @@ class ReservationCase(HotelBaseCase):
             reservation.action_confirm()
         return reservation
 
+    def check_out(self, reservation):
+        """Check out. With hotel_folio installed (every hotel has it, and `-u` runs these tests with it
+        loaded) check-out also needs the folio paid: pay what it would owe, so these tests keep testing
+        the room side."""
+        if hasattr(reservation, "_check_out_balances") and reservation.state == "checked_in":
+            for folio, balance in reservation._check_out_balances().items():
+                if balance > 0:
+                    folio.action_register_payment("cash", balance)
+        return reservation.action_check_out()
+
     def assert_holds_consistent(self):
         """holds_inventory never drifts from the reservation status, checked in SQL (not the ORM cache)."""
         self.env.flush_all()

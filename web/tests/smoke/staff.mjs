@@ -20,8 +20,8 @@ export async function run(t) {
     const tiles = roomTiles(html);
     t.check("/rooms renders 20 room tiles", status === 200 && tiles.length === 20, `status ${status}, tiles ${tiles.length}`);
     t.check("/rooms has no error", !pageError(html), pageError(html));
-    t.check(`sidebar links: ${user.nav.join(" ")}; no dashboard or out-of-order planning`,
-      user.nav.every((href) => html.includes(`href="${href}"`)) && !html.includes('href="/dashboard"') && !html.includes('href="/room-blocks"'));
+    t.check(`sidebar links: ${user.nav.join(" ")}; no dashboard, out-of-order planning or master folios`,
+      user.nav.every((href) => html.includes(`href="${href}"`)) && !html.includes('href="/dashboard"') && !html.includes('href="/room-blocks"') && !html.includes('href="/folios"'));
 
     const dashboard = await t.page("/dashboard", session.cookie);
     t.check(`/dashboard sends ${user.label} to ${user.home}`,

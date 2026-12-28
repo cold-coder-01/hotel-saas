@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Read-only in the back office: folios change through the hotel screens (Next.js). -->
+    <record id="hotel_folio_view_list" model="ir.ui.view">
+        <field name="name">hotel.folio.list</field>
+        <field name="model">hotel.folio</field>
+        <field name="arch" type="xml">
+            <list create="false" edit="false" delete="false">
+                <field name="name"/>
+                <field name="kind"/>
+                <field name="reservation_id"/>
+                <field name="partner_id"/>
+                <field name="property_id" optional="hide"/>
+                <field name="amount_total" sum="Total"/>
+                <field name="amount_paid"/>
+                <field name="balance"/>
+                <field name="state" widget="badge" decoration-success="state == 'invoiced'"/>
+                <field name="currency_id" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hotel_folio_view_form" model="ir.ui.view">
+        <field name="name">hotel.folio.form</field>
+        <field name="model">hotel.folio</field>
+        <field name="arch" type="xml">
+            <form create="false" edit="false" delete="false">
+                <header>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="kind"/>
+                            <field name="reservation_id"/>
+                            <field name="partner_id"/>
+                            <field name="city_ledger"/>
+                        </group>
+                        <group>
+                            <field name="property_id"/>
+                            <field name="invoice_id" groups="account.group_account_invoice"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Charges" name="charges">
+                            <field name="line_ids">
+                                <list decoration-muted="voided">
+                                    <field name="date"/>
+                                    <field name="name"/>
+                                    <field name="quantity"/>
+                                    <field name="price_unit"/>
+                                    <field name="tax_ids" widget="many2many_tags"/>
+                                    <field name="price_subtotal" sum="Subtotal"/>
+                                    <field name="amount_service_charge" sum="Service charge"/>
+                                    <field name="amount_vat" sum="VAT"/>
+                                    <field name="price_total" sum="Total"/>
+                                    <field name="voided"/>
+                                    <field name="void_reason" optional="hide"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Payments" name="payments" groups="account.group_account_invoice">
+                            <field name="payment_ids"/>
+                        </page>
+                    </notebook>
+                    <group class="oe_subtotal_footer">
+                        <field name="amount_untaxed"/>
+                        <field name="amount_service_charge"/>
+                        <field name="amount_vat"/>
+                        <field name="amount_total"/>
+                        <field name="amount_paid"/>
+                        <field name="balance"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="hotel_folio_action" model="ir.actions.act_window">
+        <field name="name">Folios</field>
+        <field name="res_model">hotel.folio</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="menu_hotel_folios" name="Folios" parent="hotel_base.menu_hotel_root"
+              action="hotel_folio_action" sequence="6"
+              groups="hotel_base.group_hotel_front_desk,account.group_account_invoice"/>
+</odoo>

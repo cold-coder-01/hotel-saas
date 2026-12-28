@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 
 import { createReservationAction, findGuests, loadAvailability } from "@/app/actions/reservations";
 import { FormError, inputClass, labelClass, primaryButton, secondaryButton } from "@/components/ui/dialog";
+import type { PaymentMethod, PaymentMethodOption } from "@/lib/folio-schemas";
 import { addDays, daysBetween, formatMoney, nightsLabel } from "@/lib/dates";
 import {
   NOTES_MAX,
@@ -25,6 +26,7 @@ type Props = {
   initialDeparture: string;
   initialRoomType?: number;
   ratePlans: Plan[];
+  paymentMethods: PaymentMethodOption[];
 };
 
 type Availability = AvailabilityResponse["room_types"];
@@ -49,6 +51,10 @@ export function BookingForm(props: Props) {
   const [externalRef, setExternalRef] = useState("");
   const [notes, setNotes] = useState("");
   const [confirm, setConfirm] = useState(true);
+  const [depositAmount, setDepositAmount] = useState("");
+  const [depositMethod, setDepositMethod] = useState<PaymentMethod>(props.paymentMethods[0]?.code ?? "cash");
+  const [depositReference, setDepositReference] = useState("");
+  const depositNeedsReference = depositMethod !== "cash";
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -113,6 +119,15 @@ export function BookingForm(props: Props) {
         external_ref: externalRef,
         notes,
         confirm,
+        ...(confirm && Number(depositAmount) > 0
+          ? {
+              deposit: {
+                method: depositMethod,
+                amount: Number(depositAmount),
+                ...(depositNeedsReference ? { reference: depositReference } : {}),
+              },
+            }
+          : {}),
       });
       // On success the action redirects to the new reservation.
       if (result && !result.ok) setError(result.error);
@@ -371,6 +386,60 @@ export function BookingForm(props: Props) {
           />
         </div>
       </section>
+
+      {confirm ? (
+        <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4" aria-label="Deposit">
+          <h2 className="text-sm font-semibold text-slate-700">
+            Deposit <span className="font-normal text-slate-500">(optional)</span>
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {props.paymentMethods.map((m) => (
+              <button
+                key={m.code}
+                type="button"
+                aria-pressed={depositMethod === m.code}
+                onClick={() => setDepositMethod(m.code)}
+                className={`h-10 rounded-lg border px-3 text-sm font-medium ${
+                  depositMethod === m.code ? "border-teal-700 bg-teal-50 text-teal-800" : "border-slate-300 text-slate-700"
+                }`}
+              >
+                {m.name}
+              </button>
+            ))}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="deposit-amount" className={labelClass}>
+                Amount ({currency})
+              </label>
+              <input
+                id="deposit-amount"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.01"
+                value={depositAmount}
+                onChange={(e) => setDepositAmount(e.target.value)}
+                className={`${inputClass} tabular-nums`}
+              />
+            </div>
+            {depositNeedsReference ? (
+              <div>
+                <label htmlFor="deposit-reference" className={labelClass}>
+                  Transaction reference
+                </label>
+                <input
+                  id="deposit-reference"
+                  maxLength={200}
+                  value={depositReference}
+                  onChange={(e) => setDepositReference(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
 
       <FormError message={error} />
 

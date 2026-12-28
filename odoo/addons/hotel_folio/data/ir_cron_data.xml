@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Until hotel_audit's night audit exists: post last night's room charges of in-house guests daily
+         (each night is posted once, so running it more often is harmless). -->
+    <record id="ir_cron_post_room_nights" model="ir.cron">
+        <field name="name">Hotel: post room nights to folios</field>
+        <field name="model_id" ref="hotel_reservation.model_hotel_reservation"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_post_room_nights()</field>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

@@ -40,6 +40,28 @@ import {
   type RoomStatus,
   type RoomTypesResponse,
 } from "@/lib/schemas";
+import {
+  billToPartnersResponseSchema,
+  dashboardSchema,
+  folioResponseSchema,
+  foliosResponseSchema,
+  paymentMethodsResponseSchema,
+  reservationFoliosSchema,
+  routeResponseSchema,
+  servicesResponseSchema,
+  splitResponseSchema,
+  transferResponseSchema,
+  type BillToPartner,
+  type ChargeInput,
+  type Dashboard,
+  type Folio,
+  type FolioSummary,
+  type PaymentInput,
+  type PaymentMethodOption,
+  type ReservationFolios,
+  type Service,
+  type SplitInput,
+} from "@/lib/folio-schemas";
 
 type Method = "GET" | "POST" | "PATCH";
 
@@ -228,4 +250,81 @@ export async function updateRoomBlock(
   patch: Partial<Pick<RoomBlockInput, "date_from" | "date_to" | "reason">>,
 ): Promise<RoomBlock | null> {
   return (await call(roomBlockResponseSchema, `/room-blocks/${id}`, { method: "PATCH", body: patch })).block;
+}
+
+// --- folios (Front Desk and above; Manager for voids, refunds, master folios, the dashboard) --------
+
+export async function getReservationFolios(reservationId: number): Promise<ReservationFolios> {
+  return call(reservationFoliosSchema, `/reservations/${reservationId}/folios`);
+}
+
+export async function getFolio(id: number): Promise<Folio> {
+  return (await call(folioResponseSchema, `/folios/${id}`)).folio;
+}
+
+export async function getMasterFolios(propertyId?: number, states?: ("open" | "invoiced")[]): Promise<FolioSummary[]> {
+  const path = `/folios${query({ property_id: propertyId, state: states?.length ? states.join(",") : undefined })}`;
+  return (await call(foliosResponseSchema, path)).folios;
+}
+
+/** A folio for a stay (e.g. bill to company; `route_room_charges` sends the room nights to it) or a master folio. */
+export async function createFolio(body: {
+  partner_id: number;
+  reservation_id?: number;
+  property_id?: number;
+  note?: string;
+  route_room_charges?: boolean;
+}): Promise<Folio> {
+  return (await call(folioResponseSchema, "/folios", { method: "POST", body })).folio;
+}
+
+export async function routeRoomCharges(reservationId: number, folioId: number): Promise<void> {
+  await call(routeResponseSchema, `/reservations/${reservationId}/room-folio`, { method: "POST", body: { folio_id: folioId } });
+}
+
+export async function addCharge(folioId: number, charge: ChargeInput): Promise<Folio> {
+  return (await call(folioResponseSchema, `/folios/${folioId}/charges`, { method: "POST", body: charge })).folio;
+}
+
+export async function takePayment(folioId: number, payment: PaymentInput): Promise<Folio> {
+  return (await call(folioResponseSchema, `/folios/${folioId}/payments`, { method: "POST", body: payment })).folio;
+}
+
+export async function refundPayment(folioId: number, payment: PaymentInput): Promise<Folio> {
+  return (await call(folioResponseSchema, `/folios/${folioId}/refunds`, { method: "POST", body: payment })).folio;
+}
+
+export async function transferLines(folioId: number, lineIds: number[], targetFolioId: number): Promise<void> {
+  await call(transferResponseSchema, `/folios/${folioId}/transfer`, {
+    method: "POST",
+    body: { line_ids: lineIds, target_folio_id: targetFolioId },
+  });
+}
+
+export async function splitLine(lineId: number, split: SplitInput): Promise<void> {
+  await call(splitResponseSchema, `/folio-lines/${lineId}/split`, { method: "POST", body: split });
+}
+
+export async function voidLine(lineId: number, reason: string): Promise<void> {
+  await call(folioResponseSchema, `/folio-lines/${lineId}/void`, { method: "POST", body: { reason } });
+}
+
+export async function invoiceFolio(folioId: number): Promise<Folio> {
+  return (await call(folioResponseSchema, `/folios/${folioId}/invoice`, { method: "POST", body: {} })).folio;
+}
+
+export async function getPaymentMethods(): Promise<PaymentMethodOption[]> {
+  return (await call(paymentMethodsResponseSchema, "/payment-methods")).payment_methods;
+}
+
+export async function getServices(): Promise<Service[]> {
+  return (await call(servicesResponseSchema, "/services")).services;
+}
+
+export async function searchBillTo(q: string): Promise<BillToPartner[]> {
+  return (await call(billToPartnersResponseSchema, `/bill-to-partners${query({ q: q || undefined })}`)).partners;
+}
+
+export async function getDashboard(propertyId: number): Promise<Dashboard> {
+  return call(dashboardSchema, `/dashboard${query({ property_id: propertyId })}`);
 }

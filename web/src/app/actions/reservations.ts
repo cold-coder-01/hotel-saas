@@ -12,9 +12,11 @@ import {
   getCountries,
   getReservation,
   getRoomOptions,
+  getReservationFolios,
   moveRoom,
   reservationAction,
   searchGuests,
+  takePayment,
   type ReservationActionPath,
 } from "@/lib/hotel-api";
 import { OdooError } from "@/lib/odoo";
@@ -95,7 +97,7 @@ export async function findGuests(q: string): Promise<Result<Guest[]>> {
 export async function createReservationAction(input: NewReservation): Promise<Result> {
   const parsed = newReservationSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  const { rooms, guest, guest_id, external_ref, notes, ...rest } = parsed.data;
+  const { rooms, guest, guest_id, external_ref, notes, deposit, ...rest } = parsed.data;
   let id: number;
   try {
     const reservation = await createReservation({
@@ -111,6 +113,18 @@ export async function createReservationAction(input: NewReservation): Promise<Re
     id = reservation.id;
   } catch (error) {
     return failure(error);
+  }
+  if (deposit) {
+    // The booking is saved either way; a failed deposit is reported on the reservation page.
+    try {
+      const { room_folio_id } = await getReservationFolios(id);
+      if (!room_folio_id) throw new Error("no folio");
+      await takePayment(room_folio_id, { method: deposit.method, amount: deposit.amount, ...(deposit.reference ? { reference: deposit.reference } : {}) });
+    } catch (error) {
+      unstable_rethrow(error);
+      console.error(error);
+      redirect(`/reservations/${id}?deposit=failed`);
+    }
   }
   redirect(`/reservations/${id}`);
 }
