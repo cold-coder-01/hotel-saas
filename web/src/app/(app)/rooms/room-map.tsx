@@ -6,7 +6,7 @@ import { updateRoomState } from "@/app/actions/rooms";
 import type { Room, RoomPatch } from "@/lib/schemas";
 
 import { RoomPanel } from "./room-panel";
-import { STATUS_META, applyPatch } from "./status";
+import { OCCUPANCY_META, STATUS_META, applyPatch } from "./status";
 
 type FloorGroup = { key: string; name: string; rooms: Room[] };
 
@@ -56,12 +56,13 @@ export function RoomMap({ rooms }: { rooms: Room[] }) {
             <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10">
               {group.rooms.map((room) => {
                 const meta = STATUS_META[room.status];
+                const occupancy = OCCUPANCY_META[room.occupancy];
                 return (
                   <li key={room.id}>
                     <button
                       type="button"
                       onClick={() => setSelectedId(room.id)}
-                      aria-label={`Room ${room.number}, ${room.room_type.name}, ${meta.label}`}
+                      aria-label={`Room ${room.number}, ${room.room_type.name}, ${meta.label}, ${occupancy.label}`}
                       className={`flex min-h-20 w-full flex-col items-start justify-between rounded-xl border p-2 text-left transition active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ${meta.tile}`}
                     >
                       <span className="flex w-full items-center justify-between">
@@ -69,7 +70,14 @@ export function RoomMap({ rooms }: { rooms: Room[] }) {
                         <meta.Icon className="h-4 w-4 opacity-80" />
                       </span>
                       <span className="text-[11px] font-medium opacity-80">{room.room_type.code}</span>
-                      <span className="truncate text-[11px] leading-tight">{meta.label}</span>
+                      <span className="flex w-full items-center justify-between gap-1">
+                        <span className="truncate text-[11px] leading-tight">{meta.label}</span>
+                        {room.occupancy !== "vacant" ? (
+                          <span className={`shrink-0 rounded px-1 text-[10px] font-semibold leading-4 ${occupancy.badge}`}>
+                            {occupancy.label}
+                          </span>
+                        ) : null}
+                      </span>
                     </button>
                   </li>
                 );

@@ -6,7 +6,7 @@ Every hotel gets its own PostgreSQL database, cloned from `hotel_template`; the 
 ```
 odoo/      Odoo image, config and our addons (hotel_tenant, hotel_api, hotel_base, hotel_reservation, hotel_account_reports)
 odoo/oca/  OCA repositories as git submodules (unmodified, pinned in odoo/oca/pins.txt)
-web/       Next.js app (tenant from subdomain, login, rooms, dashboard)
+web/       Next.js app (tenant from subdomain, login, rooms, front desk, tape chart, reservations, dashboard)
 infra/     docker compose files
 scripts/   create_template.sh, configure_template.py, provision_tenant.py, seed_demo_hotel.py, check_oca.sh, check_double_booking.py
 docs/      decisions and API notes

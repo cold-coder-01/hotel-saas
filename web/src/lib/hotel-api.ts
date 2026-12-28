@@ -6,11 +6,28 @@ import { z } from "zod";
 import { requireSession } from "@/lib/auth";
 import { OdooError, odooFetch } from "@/lib/odoo";
 import {
+  availabilityResponseSchema,
+  countriesResponseSchema,
+  guestsResponseSchema,
   propertiesResponseSchema,
+  ratePlansResponseSchema,
+  reservationResponseSchema,
+  reservationsResponseSchema,
+  roomOptionsResponseSchema,
+  tapeChartResponseSchema,
   roomResponseSchema,
   roomsResponseSchema,
   roomTypesResponseSchema,
+  type AvailabilityResponse,
+  type Country,
+  type GuestWithRegistration,
   type Property,
+  type RatePlan,
+  type Reservation,
+  type ReservationState,
+  type ReservationSummary,
+  type RoomOption,
+  type TapeChart,
   type Room,
   type RoomCounts,
   type RoomPatch,
@@ -18,7 +35,7 @@ import {
   type RoomTypesResponse,
 } from "@/lib/schemas";
 
-type Method = "GET" | "PATCH";
+type Method = "GET" | "POST" | "PATCH";
 
 /** Calls hotel_api as the signed-in user and validates the response against `schema`. */
 async function call<S extends z.ZodType>(
@@ -83,4 +100,94 @@ export async function getRoomTypes(params: {
 
 export async function updateRoom(roomId: number, patch: RoomPatch): Promise<Room> {
   return (await call(roomResponseSchema, `/rooms/${roomId}`, { method: "PATCH", body: patch })).room;
+}
+
+// --- reservations (Front Desk and above; hotel_api answers 403 to Housekeeping) -------------------
+
+export async function getAvailability(params: {
+  propertyId: number;
+  dateFrom: string;
+  dateTo: string;
+  ratePlanId?: number;
+}): Promise<AvailabilityResponse> {
+  const path = `/availability${query({
+    property_id: params.propertyId,
+    date_from: params.dateFrom,
+    date_to: params.dateTo,
+    rate_plan_id: params.ratePlanId,
+  })}`;
+  return call(availabilityResponseSchema, path);
+}
+
+export async function getTapeChart(propertyId: number, dateFrom: string, dateTo: string): Promise<TapeChart> {
+  return call(tapeChartResponseSchema, `/tape-chart${query({ property_id: propertyId, date_from: dateFrom, date_to: dateTo })}`);
+}
+
+export type ReservationView = "arrivals" | "in_house" | "departures";
+
+export async function getReservations(params: {
+  propertyId?: number;
+  states?: ReservationState[];
+  view?: ReservationView;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<{ reservations: ReservationSummary[]; total: number; business_date: string | null }> {
+  const path = `/reservations${query({
+    property_id: params.propertyId,
+    state: params.states?.length ? params.states.join(",") : undefined,
+    view: params.view,
+    q: params.q || undefined,
+    limit: params.limit,
+    offset: params.offset,
+  })}`;
+  return call(reservationsResponseSchema, path);
+}
+
+export async function getReservation(id: number): Promise<Reservation> {
+  return (await call(reservationResponseSchema, `/reservations/${id}`)).reservation;
+}
+
+/** Body as hotel_api's POST /reservations expects it (see controllers/reservations.py). */
+export type CreateReservationBody = {
+  property_id: number;
+  arrival_date: string;
+  departure_date: string;
+  adults: number;
+  children: number;
+  rate_plan_id: number;
+  source: string;
+  guest_id?: number;
+  guest?: { name: string; phone?: string; email?: string };
+  lines: { room_type_id: number }[];
+  external_ref?: string;
+  notes?: string;
+  confirm: boolean;
+};
+
+export async function createReservation(body: CreateReservationBody): Promise<Reservation> {
+  return (await call(reservationResponseSchema, "/reservations", { method: "POST", body })).reservation;
+}
+
+export type ReservationActionPath = "confirm" | "cancel" | "no-show" | "reset-to-draft" | "check-in" | "check-out";
+
+export async function reservationAction(id: number, action: ReservationActionPath, body: object = {}): Promise<Reservation> {
+  return (await call(reservationResponseSchema, `/reservations/${id}/${action}`, { method: "POST", body })).reservation;
+}
+
+export async function getRoomOptions(reservationId: number, lineId: number): Promise<RoomOption[]> {
+  return (await call(roomOptionsResponseSchema, `/reservations/${reservationId}/room-options${query({ line_id: lineId })}`)).rooms;
+}
+
+export async function searchGuests(q: string): Promise<GuestWithRegistration[]> {
+  return (await call(guestsResponseSchema, `/guests${query({ q })}`)).guests;
+}
+
+export async function getCountries(): Promise<{ countries: Country[]; defaultId: number | null }> {
+  const data = await call(countriesResponseSchema, "/countries");
+  return { countries: data.countries, defaultId: data.default_id };
+}
+
+export async function getRatePlans(propertyId: number, date?: string): Promise<RatePlan[]> {
+  return (await call(ratePlansResponseSchema, `/rate-plans${query({ property_id: propertyId, date })}`)).rate_plans;
 }

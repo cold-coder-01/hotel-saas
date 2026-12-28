@@ -1,6 +1,6 @@
 // Colour, label and icon per room status. State is never shown by colour alone.
 import { CleanIcon, DirtyIcon, InspectedIcon, OutOfOrderIcon } from "@/components/icons";
-import type { HousekeepingState, Room, RoomPatch, RoomStatus } from "@/lib/schemas";
+import type { HousekeepingState, Room, RoomOccupancy, RoomPatch, RoomStatus } from "@/lib/schemas";
 
 type StatusMeta = {
   label: string;
@@ -72,3 +72,11 @@ export function formatChangedAt(iso: string | null): string | null {
   const [, month, day, hour, minute] = match;
   return `${hour}:${minute} on ${Number(day)} ${MONTHS[Number(month) - 1]}`;
 }
+
+/** Occupancy from reservations, shown to every role (no guest data). */
+export const OCCUPANCY_META: Record<RoomOccupancy, { label: string; badge: string }> = {
+  vacant: { label: "Vacant", badge: "" },
+  arriving: { label: "Arriving", badge: "bg-sky-600 text-white" },
+  occupied: { label: "Occupied", badge: "bg-teal-700 text-white" },
+  departing: { label: "Due out", badge: "bg-amber-600 text-white" },
+};

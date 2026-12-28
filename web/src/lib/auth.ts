@@ -3,6 +3,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 
 import { currentTenant } from "@/lib/current-tenant";
+import { canUseFrontDesk } from "@/lib/roles";
 import { getSession, type Session } from "@/lib/session";
 
 /** The tenant and session of this request; redirects to /login when there is none. */
@@ -11,4 +12,11 @@ export async function requireSession(): Promise<{ tenant: string; session: Sessi
   const session = await getSession(tenant);
   if (!session) redirect("/login");
   return { tenant, session };
+}
+
+/** Reservation screens: Housekeeping goes back to the room map (Odoo would answer 403 anyway). */
+export async function requireFrontDesk(): Promise<{ tenant: string; session: Session }> {
+  const result = await requireSession();
+  if (!canUseFrontDesk(result.session.user.roles ?? [])) redirect("/rooms");
+  return result;
 }

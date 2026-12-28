@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 
 import { CloseIcon } from "@/components/icons";
+import { formatDay } from "@/lib/dates";
 import { OUT_OF_ORDER_REASON_MAX, type Room, type RoomPatch } from "@/lib/schemas";
 
-import { HOUSEKEEPING_ORDER, STATUS_META, formatChangedAt } from "./status";
+import { HOUSEKEEPING_ORDER, OCCUPANCY_META, STATUS_META, formatChangedAt } from "./status";
 
 type Props = {
   room: Room;
@@ -47,7 +48,7 @@ export function RoomPanel({ room, pending, error, onChange, onClose }: Props) {
             </h2>
             <p className="text-sm text-slate-500">
               {room.room_type.name}
-              {room.floor ? ` · ${room.floor.name}` : ""}
+              {room.floor ? ` · ${room.floor.name}` : ""} · {OCCUPANCY_META[room.occupancy].label}
             </p>
           </div>
           <button
@@ -102,6 +103,9 @@ export function RoomPanel({ room, pending, error, onChange, onClose }: Props) {
         {room.is_out_of_order ? (
           <div className="mt-2 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
             <p className="text-sm text-slate-700">{room.out_of_order_reason ?? "No reason given"}</p>
+            {room.out_of_order_until ? (
+              <p className="text-xs text-slate-500">Until {formatDay(room.out_of_order_until)}</p>
+            ) : null}
             <button
               type="button"
               disabled={pending}

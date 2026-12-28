@@ -39,3 +39,15 @@ export const DirtyIcon = (p: IconProps) => <Icon {...p} d="M12 3c3 4 6 7.2 6 10.
 export const OutOfOrderIcon = (p: IconProps) => (
   <Icon {...p} d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z" />
 );
+export const FrontDeskIcon = (p: IconProps) => (
+  <Icon {...p} d="M4 17h16M6 17a6 6 0 0 1 12 0M12 8V6m-2 0h4M3 20h18" />
+);
+export const ReservationsIcon = (p: IconProps) => (
+  <Icon {...p} d="M7 3v3m10-3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm3 7h3m-3 4h6" />
+);
+export const TapeChartIcon = (p: IconProps) => (
+  <Icon {...p} d="M4 5v14m0-11h7m-7 5h12m-7 5h9M4 19h16" />
+);
+export const PlusIcon = (p: IconProps) => <Icon {...p} d="M12 5v14M5 12h14" />;
+export const ChevronLeftIcon = (p: IconProps) => <Icon {...p} d="m15 6-6 6 6 6" />;
+export const ChevronRightIcon = (p: IconProps) => <Icon {...p} d="m9 6 6 6-6 6" />;

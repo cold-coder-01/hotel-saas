@@ -3,10 +3,16 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { DashboardIcon, RoomsIcon } from "@/components/icons";
+import { DashboardIcon, FrontDeskIcon, ReservationsIcon, RoomsIcon, TapeChartIcon } from "@/components/icons";
 import type { NavIcon, NavItem } from "@/lib/roles";
 
-const ICONS: Record<NavIcon, typeof RoomsIcon> = { dashboard: DashboardIcon, rooms: RoomsIcon };
+const ICONS: Record<NavIcon, typeof RoomsIcon> = {
+  dashboard: DashboardIcon,
+  front_desk: FrontDeskIcon,
+  reservations: ReservationsIcon,
+  tape_chart: TapeChartIcon,
+  rooms: RoomsIcon,
+};
 
 export function NavLinks({ items }: { items: NavItem[] }) {
   const pathname = usePathname();

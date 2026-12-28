@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { requireSession } from "@/lib/auth";
 import { OdooError, odooFetch, type OdooUser } from "@/lib/odoo";
-import { canSeeDashboard } from "@/lib/roles";
+import { canSeeDashboard, homePath } from "@/lib/roles";
 
 export const metadata = { title: "Dashboard" };
 
@@ -52,7 +52,7 @@ async function Dashboard() {
     if (error instanceof OdooError && error.status === 401) redirect("/login");
     throw error;
   }
-  if (!canSeeDashboard(user.roles ?? [])) redirect("/rooms");
+  if (!canSeeDashboard(user.roles ?? [])) redirect(homePath(user.roles ?? []));
 
   return (
     <div className="space-y-8">

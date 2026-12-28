@@ -11,12 +11,18 @@ export const ROLE_LABELS: Record<HotelRole, string> = {
   housekeeping: "Housekeeping",
 };
 
-export type NavIcon = "dashboard" | "rooms";
+export type NavIcon = "dashboard" | "front_desk" | "reservations" | "tape_chart" | "rooms";
 export type NavItem = { href: string; label: string; icon: NavIcon };
+
+// Roles that may work with reservations and guests (hotel_api enforces the same in Odoo).
+const FRONT_DESK_ROLES: readonly HotelRole[] = ["owner", "manager", "front_desk"];
 
 // Add later screens here. `roles: "all"` = every hotel user.
 const NAV: (NavItem & { roles: readonly HotelRole[] | "all" })[] = [
   { href: "/dashboard", label: "Dashboard", icon: "dashboard", roles: ["owner", "manager"] },
+  { href: "/front-desk", label: "Front desk", icon: "front_desk", roles: FRONT_DESK_ROLES },
+  { href: "/tape-chart", label: "Tape chart", icon: "tape_chart", roles: FRONT_DESK_ROLES },
+  { href: "/reservations", label: "Reservations", icon: "reservations", roles: FRONT_DESK_ROLES },
   { href: "/rooms", label: "Rooms", icon: "rooms", roles: "all" },
 ];
 
@@ -26,13 +32,18 @@ export function navFor(roles: readonly HotelRole[]): NavItem[] {
   );
 }
 
+export function canUseFrontDesk(roles: readonly HotelRole[]): boolean {
+  return FRONT_DESK_ROLES.some((role) => roles.includes(role));
+}
+
 export function canSeeDashboard(roles: readonly HotelRole[]): boolean {
   return roles.includes("owner") || roles.includes("manager");
 }
 
 /** Where a user lands after signing in. */
 export function homePath(roles: readonly HotelRole[]): string {
-  return canSeeDashboard(roles) ? "/dashboard" : "/rooms";
+  if (canSeeDashboard(roles)) return "/dashboard";
+  return canUseFrontDesk(roles) ? "/front-desk" : "/rooms";
 }
 
 /** The user's most powerful role, for display. */

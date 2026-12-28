@@ -484,6 +484,30 @@ class HotelReservationsApi(http.Controller):
         partner._hotel_guest_update(guest_vals(read_body()))
         return json_response({"guest": guest_payload(partner, with_registration=True)})
 
+    @http.route(f"{API}/countries", methods=["GET"], **ROUTE)
+    @api_route
+    def countries(self, **_query):
+        """Nationalities for guest registration; Ethiopia is the default."""
+        _require_front_desk()
+        countries = request.env["res.country"].search([], order="name")
+        ethiopia = request.env.ref("base.et", raise_if_not_found=False)
+        return json_response({
+            "countries": [{"id": c.id, "code": c.code, "name": c.name} for c in countries],
+            "default_id": ethiopia.id if ethiopia else None,
+        })
+
+    @http.route(f"{API}/rate-plans", methods=["GET"], **ROUTE)
+    @api_route
+    def rate_plans(self, **_query):
+        """Rate plans of a property; with `date`, only those valid on that night. Default first."""
+        _require_front_desk()
+        prop = _query_property()
+        night = query_date("date")
+        plans = request.env["hotel.rate.plan"].search([("property_id", "=", prop.id)], order="sequence, id")
+        if night:
+            plans = plans.filtered(lambda p: p._is_valid_on(night))
+        return json_response({"rate_plans": [rate_plan_payload(p) for p in plans]})
+
     # --- out-of-order blocks (Housekeeping too) --------------------------------------------------
 
     @http.route(f"{API}/room-blocks", methods=["GET"], **ROUTE)

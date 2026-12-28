@@ -241,12 +241,28 @@ class TestReservationsApi(HttpCase):
 
     # --- roles -------------------------------------------------------------------------------
 
+    def test_countries_and_rate_plans(self):
+        data = self._ok("/countries")
+        ethiopia = self.env.ref("base.et")
+        self.assertEqual(data["default_id"], ethiopia.id)
+        self.assertIn({"id": ethiopia.id, "code": "ET", "name": ethiopia.name}, data["countries"])
+        self.env["hotel.rate.plan"].create({
+            "name": "Corporate", "code": "CORP", "property_id": self.property.id, "sequence": 20,
+            "date_from": TODAY + timedelta(days=10),
+        })
+        plans = self._ok("/rate-plans", params={"property_id": self.property.id})["rate_plans"]
+        self.assertEqual([p["code"] for p in plans], ["BAR", "CORP"])
+        plans = self._ok("/rate-plans", params={"property_id": self.property.id, "date": day(0)})["rate_plans"]
+        self.assertEqual([p["code"] for p in plans], ["BAR"])
+        self._error("/rate-plans", 400, "bad_request")
+
     def test_housekeeping_has_no_reservation_access(self):
         reservation = self._book(0, 2)
         for path, params in [
             ("/reservations", None), (f"/reservations/{reservation['id']}", None), ("/guests", {"q": "Hanna"}),
             ("/availability", {"property_id": self.property.id, "date_from": day(0), "date_to": day(1)}),
             ("/tape-chart", {"property_id": self.property.id, "date_from": day(0), "date_to": day(1)}),
+            ("/countries", None), ("/rate-plans", {"property_id": self.property.id}),
         ]:
             with self.subTest(path=path):
                 self._error(path, 403, "forbidden", user="rapi_housekeeping", params=params)

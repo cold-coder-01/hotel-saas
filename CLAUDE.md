@@ -36,7 +36,9 @@ odoo/oca/<repo>            OCA git submodules, UNMODIFIED, pinned in odoo/oca/pi
 odoo/oca-addons/           symlinks to the OCA modules we use; this folder (not odoo/oca) is on addons_path
 odoo/config/odoo.conf      dbfilter=^%d$, list_db=False, hotel_gateway_key
 web/                       Next.js 16 app (App Router, TypeScript, Tailwind 4)
-  src/app/(app)/           signed-in screens inside the app shell (sidebar; nav items in src/lib/roles.ts)
+  src/app/(app)/           signed-in screens inside the app shell (sidebar; nav items in src/lib/roles.ts):
+                           rooms, front-desk, tape-chart, reservations (list, new, [id]), dashboard
+  src/components/reservations/  check-in / check-out dialogs (the only UI that shows guest ID data)
   src/lib/hotel-api.ts     typed hotel_api client (server-only), Zod schemas in src/lib/schemas.ts
 infra/docker-compose.dev.yml  Postgres 16, Odoo 19, Redis 7
 scripts/                   create_template.sh (+ configure_template.py: ET company, chart, fiscal year, build check),
@@ -126,6 +128,10 @@ Run from the repo root unless noted.
     room exclusion constraint + room-type lock (decisions 31-32), status only via `_set_state` (33), nightly price
     snapshot (34), out-of-order as blocks (35), guest registration Front Desk only (37); reservation, availability,
     tape-chart, guest and room-block API routes; grandhotel seeded with 6 reservations and a block
-    (158 Odoo tests; double-booking race test passes). Next.js screens (tape chart, reservations, front desk): next.
+    (159 Odoo tests; double-booking race test passes).
+  - Reservation screens: done. Front desk (arrivals / in house / departures, check-in and check-out dialogs), tape chart
+    (rooms × 14 days from the business date, availability per type), reservations list / new / detail; room map shows
+    occupancy to every role without guest data; Front Desk lands on /front-desk (decisions 39-41; tsc, lint, build and
+    smoke tests as Front Desk and Housekeeping clean).
   - Next: `hotel_folio` (incl. 10% service charge) → `hotel_audit` → owner dashboard with real KPIs.
   - Open questions: see the bottom of `docs/decisions.md`.
